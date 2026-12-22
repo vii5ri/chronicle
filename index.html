@@ -170,6 +170,21 @@ hr.div{border:none;border-top:1px solid var(--border);margin:16px 0}
 .copy-pre{background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:12px 14px;font-size:12.5px;font-family:monospace;line-height:1.9;white-space:pre-wrap;color:var(--text)}
 .copy-btn-abs{position:absolute;top:22px;right:22px;padding:4px 10px;background:var(--surface);border:1px solid var(--border);border-radius:6px;font-size:11.5px;cursor:pointer}
 .copy-btn-abs:hover{background:var(--primary);color:#fff;border-color:var(--primary)}
+/* IMAGES */
+.paste-area{border:2px dashed var(--border);border-radius:8px;padding:14px;text-align:center;cursor:pointer;color:var(--muted);font-size:12.5px;transition:all .15s;user-select:none}
+.paste-area:hover,.paste-area.drag{border-color:var(--primary);background:var(--primary-light);color:var(--primary)}
+.img-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.img-thumb{position:relative;width:76px;height:76px;border-radius:6px;overflow:hidden;border:1px solid var(--border);flex-shrink:0}
+.img-thumb img{width:100%;height:100%;object-fit:cover;cursor:zoom-in;display:block}
+.img-thumb .rm{position:absolute;top:2px;right:2px;width:18px;height:18px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+/* LIGHTBOX */
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9999;display:none;align-items:center;justify-content:center}
+.lightbox.open{display:flex}
+.lightbox img{max-width:90vw;max-height:90vh;border-radius:6px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.lb-close{position:absolute;top:14px;right:18px;color:#fff;font-size:28px;cursor:pointer;background:none;border:none;line-height:1;opacity:.8}
+.lb-close:hover{opacity:1}
+/* SOURCE BADGE */
+.src-badge{font-size:10px;padding:1px 7px;border-radius:4px;background:#F0FDF4;color:#166534;border:1px solid #BBF7D0;font-weight:600;vertical-align:middle}
 
 /* TOAST */
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(16px);background:#1E293B;color:#fff;padding:9px 18px;border-radius:8px;font-size:13px;opacity:0;transition:all .2s;z-index:999;pointer-events:none}
@@ -320,8 +335,15 @@ hr.div{border:none;border-top:1px solid var(--border);margin:16px 0}
       <div class="form-group"><label class="form-label" data-i18n="f_body_th">Description (TH)</label><textarea class="form-ta" id="m-bth"></textarea></div>
       <hr class="div">
       <div class="form-group"><label class="form-label" data-i18n="f_people">Related People</label><input class="form-input" id="m-ppl" type="text" placeholder="e.g. Alice, Bob"></div>
-      <div class="form-group"><label class="form-label" data-i18n="f_urls">Related URLs</label><input class="form-input" id="m-urls" type="text" placeholder="https://..."></div>
+      <div class="form-group"><label class="form-label" data-i18n="f_urls">Related URLs</label><textarea class="form-ta" id="m-urls" style="min-height:58px" placeholder="https://...&#10;One URL per line"></textarea></div>
       <div class="form-group"><label class="form-label" data-i18n="f_memo">Notes</label><textarea class="form-ta" id="m-memo" style="min-height:58px"></textarea></div>
+      <hr class="div">
+      <div class="form-group">
+        <label class="form-label">Images</label>
+        <div class="paste-area" id="paste-area" onclick="document.getElementById('img-file').click()">📋 Paste image (Ctrl+V) or click to upload</div>
+        <input type="file" id="img-file" accept="image/*" multiple style="display:none" onchange="handleImgFiles(this.files);this.value=''">
+        <div class="img-grid" id="img-grid"></div>
+      </div>
     </div>
     <div class="m-foot">
       <button class="btn btn-danger btn-sm" id="btn-del" style="display:none;margin-right:auto" onclick="delTask()" data-i18n="btn_delete">Delete</button>
@@ -329,6 +351,12 @@ hr.div{border:none;border-top:1px solid var(--border);margin:16px 0}
       <button class="btn btn-primary" onclick="saveTask()" data-i18n="btn_save">Save</button>
     </div>
   </div>
+</div>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox" onclick="closeLB()">
+  <button class="lb-close" onclick="closeLB()">✕</button>
+  <img id="lb-img" src="" alt="" onclick="event.stopPropagation()">
 </div>
 
 <!-- Hover card -->
@@ -426,6 +454,7 @@ function applyI18n() {
 
 // ── STATE ─────────────────────────────────────────────
 let tasks = [], filtered = [], view = 'dashboard', page = 1, editId = null;
+let pendingImages = []; // {data: base64, id: uuid|null}
 const PER_PAGE = 20;
 let chartInst = null, curReport = 'daily';
 
@@ -646,20 +675,42 @@ function showHC(e, id) {
 }
 function hideHC() { document.getElementById('hcard').classList.remove('show'); }
 
+// ── URL RENDERER ──────────────────────────────────────
+function renderUrls(text) {
+  if (!text) return '—';
+  return text.split(/[\n,]+/).map(u => u.trim()).filter(Boolean).map(u => {
+    try {
+      new URL(u);
+      return `<a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--primary);word-break:break-all;text-decoration:none;display:block;padding:2px 0">${esc(u)}</a>`;
+    } catch { return `<span style="display:block;padding:2px 0">${esc(u)}</span>`; }
+  }).join('');
+}
+
 // ── DETAIL PANEL ──────────────────────────────────────
-function openDetail(id) {
+async function openDetail(id) {
   const task = tasks.find(d => d.id===id);
   if (!task) return;
   document.getElementById('dp-title').textContent = tTitle(task);
   const alt = lang==='en' ? task.title_th : task.title_en;
   document.getElementById('dp-alt').textContent = alt||'';
-  document.getElementById('dp-tags').innerHTML = sBadge(task.status)+(task.priority?' '+pBadge(task.priority):'');
+  document.getElementById('dp-tags').innerHTML =
+    sBadge(task.status)+(task.priority?' '+pBadge(task.priority):'')+
+    (task.source_id?` <span class="src-badge">ROAI</span>`:'');
   document.getElementById('dp-edit').onclick = () => { closeDetail(); openModal(task); };
+
+  // Load images async
+  const { data: imgs } = await sb.from('task_images').select('id,data').eq('task_id', task.id);
+  const imgHtml = imgs?.length
+    ? `<div class="d-sec"><div class="d-sec-title">Images</div><div class="img-grid">
+        ${imgs.map(img=>`<div class="img-thumb"><img src="${img.data}" onclick="openLB('${img.data}')"></div>`).join('')}
+       </div></div>` : '';
+
   const body = tBody(task);
   const bodyAlt = lang==='en' ? task.body_th : task.body_en;
   document.getElementById('dp-body').innerHTML = `
     ${body?`<div class="d-sec"><div class="d-sec-title">${_('dp_desc')}</div><div class="d-text">${esc(body).replace(/\n/g,'<br>')}</div></div>`:''}
     ${bodyAlt?`<div class="d-sec"><div class="d-sec-title">${_('dp_desc')} (${lang==='en'?'TH':'EN'})</div><div class="d-text" style="color:var(--muted)">${esc(bodyAlt).replace(/\n/g,'<br>')}</div></div>`:''}
+    ${imgHtml}
     <div class="d-sec"><div class="d-sec-title">${_('dp_details')}</div><div class="d-grid">
       <div class="d-field"><label>${_('f_category')}</label><p>${task.category||'—'}</p></div>
       <div class="d-field"><label>${_('f_priority')}</label><p>${task.priority||'—'}</p></div>
@@ -669,7 +720,7 @@ function openDetail(id) {
       <div class="d-field"><label>${_('dp_updated')}</label><p>${fDate(task.updated_at)}</p></div>
     </div></div>
     ${task.related_people?`<div class="d-sec"><div class="d-sec-title">${_('f_people')}</div><div class="d-text">${esc(task.related_people)}</div></div>`:''}
-    ${task.related_urls?`<div class="d-sec"><div class="d-sec-title">${_('f_urls')}</div><div class="d-text">${esc(task.related_urls)}</div></div>`:''}
+    ${task.related_urls?`<div class="d-sec"><div class="d-sec-title">${_('f_urls')}</div><div class="d-text">${renderUrls(task.related_urls)}</div></div>`:''}
     ${task.memo?`<div class="d-sec"><div class="d-sec-title">${_('f_memo')}</div><div class="d-text" style="color:var(--muted)">${esc(task.memo)}</div></div>`:''}`;
   document.getElementById('d-overlay').classList.add('open');
   document.getElementById('d-panel').classList.add('open');
@@ -680,7 +731,7 @@ function closeDetail() {
 }
 
 // ── MODAL ─────────────────────────────────────────────
-function openModal(task) {
+async function openModal(task) {
   editId = task?.id||null;
   document.getElementById('m-title').textContent = task ? _('m_edit') : _('m_add');
   document.getElementById('btn-del').style.display = task?'block':'none';
@@ -699,9 +750,16 @@ function openModal(task) {
   document.getElementById('m-memo').value = task?.memo||'';
   const cats = [...new Set(tasks.map(d=>d.category).filter(Boolean))].sort();
   document.getElementById('cat-list').innerHTML = cats.map(c=>`<option value="${esc(c)}">`).join('');
+  // Load existing images
+  pendingImages = [];
+  if (task?.id) {
+    const { data: imgs } = await sb.from('task_images').select('id,data').eq('task_id', task.id);
+    if (imgs) pendingImages = imgs.map(img => ({ data: img.data, id: img.id }));
+  }
+  renderImgGrid();
   document.getElementById('m-overlay').classList.add('open');
 }
-function closeModal() { document.getElementById('m-overlay').classList.remove('open'); editId=null; }
+function closeModal() { document.getElementById('m-overlay').classList.remove('open'); editId=null; pendingImages=[]; }
 
 async function saveTask() {
   const ten = document.getElementById('m-ten').value.trim();
@@ -722,14 +780,22 @@ async function saveTask() {
     memo: document.getElementById('m-memo').value.trim()||null,
     updated_at: new Date().toISOString(),
   };
-  let err;
+  let err, taskId = editId;
   if (editId) {
     ({ error:err } = await sb.from('tasks').update(payload).eq('id',editId));
   } else {
     payload.created_at = new Date().toISOString();
-    ({ error:err } = await sb.from('tasks').insert(payload));
+    const { data: ins, error: insErr } = await sb.from('tasks').insert(payload).select('id').single();
+    err = insErr; taskId = ins?.id;
   }
   if (err) { alert('Error: '+err.message); return; }
+  // Save images: replace all
+  if (taskId) {
+    await sb.from('task_images').delete().eq('task_id', taskId);
+    for (const img of pendingImages) {
+      await sb.from('task_images').insert({ task_id: taskId, data: img.data });
+    }
+  }
   toast(_('saved')); closeModal();
   if (view==='dashboard') loadDash();
   else if (view==='tasks') loadTasks();
@@ -804,6 +870,71 @@ async function loadReport(type) {
 function copyReport() {
   const txt = document.getElementById('copy-txt')?.textContent||'';
   navigator.clipboard.writeText(txt).then(()=>toast(_('copied')));
+}
+
+// ── IMAGE HELPERS ─────────────────────────────────────
+async function imgToBase64(file) {
+  return new Promise(resolve => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const MAX = 1200;
+      let w = img.width, h = img.height;
+      if (w > MAX) { h = Math.round(h * MAX / w); w = MAX; }
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      resolve(c.toDataURL('image/jpeg', 0.82));
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  });
+}
+
+function renderImgGrid() {
+  document.getElementById('img-grid').innerHTML = pendingImages.map((img, i) =>
+    `<div class="img-thumb"><img src="${img.data}" onclick="openLB('${img.data}')"><button class="rm" onclick="rmImg(${i});event.stopPropagation()">✕</button></div>`
+  ).join('');
+}
+
+function rmImg(i) { pendingImages.splice(i, 1); renderImgGrid(); }
+
+async function handleImgFiles(files) {
+  for (const file of files) {
+    const data = await imgToBase64(file);
+    pendingImages.push({ data, id: null });
+  }
+  renderImgGrid();
+}
+
+document.addEventListener('paste', async e => {
+  if (!document.getElementById('m-overlay').classList.contains('open')) return;
+  for (const item of e.clipboardData.items) {
+    if (item.type.startsWith('image/')) {
+      const data = await imgToBase64(item.getAsFile());
+      pendingImages.push({ data, id: null });
+    }
+  }
+  renderImgGrid();
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  const pa = document.getElementById('paste-area');
+  if (!pa) return;
+  pa.addEventListener('dragover', e => { e.preventDefault(); pa.classList.add('drag'); });
+  pa.addEventListener('dragleave', () => pa.classList.remove('drag'));
+  pa.addEventListener('drop', async e => {
+    e.preventDefault(); pa.classList.remove('drag');
+    await handleImgFiles(e.dataTransfer.files);
+  });
+});
+
+function openLB(src) {
+  document.getElementById('lb-img').src = src;
+  document.getElementById('lightbox').classList.add('open');
+}
+function closeLB() {
+  document.getElementById('lightbox').classList.remove('open');
+  document.getElementById('lb-img').src = '';
 }
 
 // ── INIT ──────────────────────────────────────────────
