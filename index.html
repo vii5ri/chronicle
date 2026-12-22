@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chronicle — Work Journal</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --purple: #7C3AED;
+    --purple-light: #EDE9FE;
+    --purple-mid: #A78BFA;
+    --bg: #F5F3FF;
+    --white: #fff;
+    --gray: #6B7280;
+    --gray-light: #F3F4F6;
+    --border: #E5E7EB;
+    --green: #10B981;
+    --orange: #F59E0B;
+    --red: #EF4444;
+    --blue: #3B82F6;
+    --shadow: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.06);
+    --shadow-md: 0 4px 6px rgba(0,0,0,.07), 0 2px 4px rgba(0,0,0,.06);
+  }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: #1F2937; min-height: 100vh; }
+
+  /* NAV */
+  nav { background: var(--white); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; gap: 8px; height: 56px; position: sticky; top: 0; z-index: 100; box-shadow: var(--shadow); }
+  .nav-logo { font-weight: 700; font-size: 18px; color: var(--purple); margin-right: 16px; }
+  .nav-btn { padding: 6px 14px; border-radius: 8px; border: none; cursor: pointer; font-size: 14px; font-weight: 500; background: none; color: var(--gray); transition: .15s; }
+  .nav-btn:hover { background: var(--purple-light); color: var(--purple); }
+  .nav-btn.active { background: var(--purple); color: #fff; }
+  .nav-spacer { flex: 1; }
+  .lang-toggle { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .lang-btn { padding: 5px 12px; font-size: 13px; font-weight: 600; border: none; cursor: pointer; background: none; color: var(--gray); }
+  .lang-btn.active { background: var(--purple); color: #fff; }
+
+  /* LAYOUT */
+  main { padding: 24px; max-width: 1200px; margin: 0 auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* CARDS */
+  .card { background: var(--white); border-radius: 12px; padding: 20px; box-shadow: var(--shadow); }
+  .card-title { font-size: 16px; font-weight: 600; color: var(--purple); margin-bottom: 16px; }
+
+  /* STAT CARDS */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+  .stat-card { background: var(--white); border-radius: 12px; padding: 20px; box-shadow: var(--shadow); }
+  .stat-label { font-size: 13px; color: var(--gray); margin-bottom: 6px; }
+  .stat-value { font-size: 32px; font-weight: 700; }
+  .stat-sub { font-size: 12px; color: var(--gray); margin-top: 4px; }
+  .stat-card.total .stat-value { color: var(--purple); }
+  .stat-card.done .stat-value { color: var(--green); }
+  .stat-card.doing .stat-value { color: var(--orange); }
+  .stat-card.overdue .stat-value { color: var(--red); }
+
+  /* DASHBOARD GRID */
+  .dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .dash-full { grid-column: 1 / -1; }
+
+  /* STATUS DOTS */
+  .status-row { display: flex; gap: 24px; justify-content: center; padding: 16px 0; }
+  .status-dot { text-align: center; }
+  .status-dot .dot { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: #fff; margin: 0 auto 6px; }
+  .status-dot .dot.green { background: var(--green); }
+  .status-dot .dot.orange { background: var(--orange); }
+  .status-dot .dot.gray { background: #9CA3AF; }
+  .status-dot .dot.red { background: var(--red); }
+  .status-dot .dot.blue { background: var(--blue); }
+  .status-dot label { font-size: 11px; color: var(--gray); display: block; }
+
+  /* TASK TABLE */
+  .filters { background: var(--white); border-radius: 12px; padding: 16px 20px; box-shadow: var(--shadow); margin-bottom: 16px; }
+  .filter-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .filter-search { flex: 1; min-width: 200px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
+  .filter-select { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; background: var(--white); cursor: pointer; }
+  .filter-date { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
+  .btn-clear { padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; cursor: pointer; background: var(--white); color: var(--gray); }
+  .btn-clear:hover { background: var(--gray-light); }
+  .filter-found { font-size: 13px; color: var(--gray); margin-top: 10px; }
+
+  .table-wrap { background: var(--white); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+  .table-header { padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
+  .table-title { font-size: 16px; font-weight: 600; color: var(--purple); }
+  .table-info { font-size: 13px; color: var(--gray); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; padding: 10px 16px; font-size: 13px; color: var(--gray); font-weight: 600; border-bottom: 1px solid var(--border); background: var(--gray-light); }
+  td { padding: 12px 16px; font-size: 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #FAFAF8; }
+  .task-title { font-weight: 600; color: #111827; cursor: pointer; }
+  .task-title:hover { color: var(--purple); }
+  .task-desc { font-size: 12px; color: var(--gray); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
+  .actions { display: flex; gap: 6px; }
+  .btn-icon { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--border); background: var(--white); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 15px; color: var(--gray); }
+  .btn-icon:hover { background: var(--purple-light); color: var(--purple); border-color: var(--purple-mid); }
+  .btn-icon.del:hover { background: #FEF2F2; color: var(--red); border-color: #FCA5A5; }
+
+  /* BADGE */
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+  .badge.done { background: #D1FAE5; color: #065F46; }
+  .badge.doing { background: #FEF3C7; color: #92400E; }
+  .badge.todo { background: #F3F4F6; color: #374151; }
+  .badge.pending { background: #DBEAFE; color: #1E40AF; }
+  .badge.cancelled { background: #FEE2E2; color: #991B1B; }
+
+  /* HOVER CARD */
+  .hover-card { position: fixed; background: var(--white); border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,.15); padding: 16px; max-width: 320px; z-index: 999; pointer-events: none; display: none; border: 1px solid var(--border); }
+  .hover-card.show { display: block; }
+  .hover-card h4 { font-size: 14px; font-weight: 700; margin-bottom: 6px; color: #111827; }
+  .hover-card p { font-size: 13px; color: var(--gray); line-height: 1.5; }
+
+  /* PAGINATION */
+  .pagination { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 16px; }
+  .pg-btn { padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--white); cursor: pointer; font-size: 13px; }
+  .pg-btn:hover { background: var(--purple-light); }
+  .pg-btn.active { background: var(--purple); color: #fff; border-color: var(--purple); }
+  .pg-info { font-size: 13px; color: var(--gray); }
+
+  /* DETAIL VIEW */
+  .detail-header { margin-bottom: 20px; }
+  .detail-badges { display: flex; gap: 8px; margin-bottom: 10px; }
+  .detail-title { font-size: 26px; font-weight: 700; color: var(--purple); margin-bottom: 4px; }
+  .detail-title-en { font-size: 18px; color: var(--gray); margin-bottom: 12px; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 320px; gap: 20px; }
+  .detail-section { background: var(--white); border-radius: 12px; padding: 20px; box-shadow: var(--shadow); margin-bottom: 16px; }
+  .detail-section h3 { font-size: 14px; font-weight: 600; color: var(--purple); margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 6px; }
+  .detail-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .detail-field label { font-size: 12px; color: var(--gray); font-weight: 500; display: block; margin-bottom: 4px; }
+  .detail-field p { font-size: 14px; color: #111827; }
+  .detail-body { font-size: 14px; line-height: 1.7; color: #374151; }
+  .detail-body.en { background: var(--purple-light); padding: 12px; border-radius: 8px; margin-top: 8px; }
+  .lang-label { font-size: 11px; font-weight: 700; color: var(--purple); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; }
+  .en-content { display: none; }
+  .show-en .en-content { display: block; }
+
+  /* CHECKLIST & SUBTASKS */
+  .check-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .check-item:last-child { border-bottom: none; }
+  .check-item input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; accent-color: var(--purple); }
+  .check-item label { font-size: 14px; cursor: pointer; }
+  .check-item.done label { text-decoration: line-through; color: var(--gray); }
+  .add-inline { display: flex; gap: 8px; margin-top: 10px; }
+  .add-inline input { flex: 1; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+  .btn-sm { padding: 7px 14px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; font-weight: 500; }
+  .btn-purple { background: var(--purple); color: #fff; }
+  .btn-purple:hover { background: #6D28D9; }
+  .btn-outline { background: var(--white); color: var(--purple); border: 1px solid var(--purple); }
+  .btn-outline:hover { background: var(--purple-light); }
+
+  /* PEOPLE CHIPS */
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; background: var(--purple-light); color: var(--purple); border-radius: 20px; font-size: 12px; font-weight: 500; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  /* TASK FORM */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-full { grid-column: 1 / -1; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group label { font-size: 13px; font-weight: 600; color: #374151; }
+  .form-group label .req { color: var(--red); }
+  .form-input, .form-select, .form-textarea { padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit; transition: .15s; }
+  .form-input:focus, .form-select:focus, .form-textarea:focus { outline: none; border-color: var(--purple); box-shadow: 0 0 0 3px rgba(124,58,237,.1); }
+  .form-textarea { resize: vertical; min-height: 90px; }
+  .lang-tabs { display: flex; gap: 2px; margin-bottom: 10px; border-bottom: 2px solid var(--border); }
+  .lang-tab { padding: 8px 16px; font-size: 14px; font-weight: 600; border: none; background: none; cursor: pointer; color: var(--gray); border-bottom: 2px solid transparent; margin-bottom: -2px; }
+  .lang-tab.active { color: var(--purple); border-bottom-color: var(--purple); }
+  .lang-panel { display: none; }
+  .lang-panel.active { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+  .btn-lg { padding: 10px 24px; border-radius: 8px; font-size: 15px; font-weight: 600; border: none; cursor: pointer; }
+
+  /* SECTION HEADER */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .section-header h2 { font-size: 20px; font-weight: 700; color: #111827; }
+
+  /* REPORTS */
+  .report-nav { display: flex; gap: 8px; margin-bottom: 20px; }
+  .report-tab { padding: 8px 18px; border-radius: 8px; border: 1px solid var(--border); background: var(--white); cursor: pointer; font-size: 14px; font-weight: 500; color: var(--gray); }
+  .report-tab.active { background: var(--purple); color: #fff; border-color: var(--purple); }
+  .report-block { background: var(--white); border-radius: 12px; padding: 20px; box-shadow: var(--shadow); margin-bottom: 16px; }
+  .report-block h3 { font-size: 15px; font-weight: 700; margin-bottom: 12px; color: #111827; }
+  .report-task-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .report-task-row:last-child { border-bottom: none; }
+  .report-task-title { font-size: 14px; font-weight: 600; }
+  .report-task-desc { font-size: 12px; color: var(--gray); margin-top: 2px; }
+
+  /* EMPTY STATE */
+  .empty { text-align: center; padding: 48px 0; color: var(--gray); }
+  .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty p { font-size: 14px; }
+
+  /* MODAL */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 200; display: none; align-items: center; justify-content: center; }
+  .modal-overlay.show { display: flex; }
+  .modal { background: var(--white); border-radius: 16px; width: 90%; max-width: 760px; max-height: 90vh; overflow-y: auto; padding: 28px; box-shadow: 0 20px 50px rgba(0,0,0,.2); }
+  .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .modal-title { font-size: 20px; font-weight: 700; color: var(--purple); }
+  .btn-close { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border); background: var(--white); cursor: pointer; font-size: 18px; color: var(--gray); display: flex; align-items: center; justify-content: center; }
+  .btn-close:hover { background: var(--gray-light); }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 24px; right: 24px; background: #111827; color: #fff; padding: 12px 20px; border-radius: 10px; font-size: 14px; z-index: 999; opacity: 0; transform: translateY(10px); transition: .3s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* BACK BTN */
+  .back-btn { display: inline-flex; align-items: center; gap: 6px; color: var(--gray); font-size: 14px; cursor: pointer; padding: 6px 0; margin-bottom: 16px; background: none; border: none; }
+  .back-btn:hover { color: var(--purple); }
+
+  /* ADD BTN */
+  .btn-add { background: var(--purple); color: #fff; padding: 9px 18px; border-radius: 8px; border: none; cursor: pointer; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-add:hover { background: #6D28D9; }
+
+  /* PERSON FORM */
+  .person-select-wrap { position: relative; }
+  .person-dropdown { position: absolute; top: 100%; left: 0; right: 0; background: var(--white); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-md); z-index: 50; max-height: 200px; overflow-y: auto; }
+  .person-opt { padding: 9px 12px; font-size: 14px; cursor: pointer; }
+  .person-opt:hover { background: var(--purple-light); color: var(--purple); }
+
+  /* LINK TASK */
+  .linked-task { display: flex; align-items: center; gap: 8px; padding: 8px; background: var(--gray-light); border-radius: 8px; margin-bottom: 6px; font-size: 13px; cursor: pointer; }
+  .linked-task:hover { background: var(--purple-light); color: var(--purple); }
+
+  /* IMAGES */
+  .images-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+  .img-thumb { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; cursor: pointer; }
+
+  @media (max-width: 768px) {
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+    .dash-grid { grid-template-columns: 1fr; }
+    .detail-grid { grid-template-columns: 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
+    .lang-panel.active { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Navigation -->
+<nav>
+  <div class="nav-logo">📋 Chronicle</div>
+  <button class="nav-btn active" onclick="showPage('dashboard')">หน้าแรก</button>
+  <button class="nav-btn" onclick="showPage('tasklist')">งานทั้งหมด</button>
+  <button class="nav-btn" onclick="showPage('reports')">รายงาน</button>
+  <div class="nav-spacer"></div>
+  <div class="lang-toggle">
+    <button class="lang-btn active" id="btn-th" onclick="setLang('th')">TH</button>
+    <button class="lang-btn" id="btn-en" onclick="setLang('en')">EN</button>
+  </div>
+  <button class="btn-add" style="margin-left:12px" onclick="openTaskModal()">+ เพิ่มงาน</button>
+</nav>
+
+<!-- Pages -->
+<main>
+
+  <!-- DASHBOARD -->
+  <div class="page active" id="page-dashboard">
+    <div class="stats-grid">
+      <div class="stat-card total"><div class="stat-label">งานทั้งหมด</div><div class="stat-value" id="s-total">0</div><div class="stat-sub">ในระบบ</div></div>
+      <div class="stat-card done"><div class="stat-label">เสร็จแล้ว</div><div class="stat-value" id="s-done">0</div><div class="stat-sub" id="s-done-pct">0%</div></div>
+      <div class="stat-card doing"><div class="stat-label">กำลังดำเนินการ</div><div class="stat-value" id="s-doing">0</div><div class="stat-sub">งาน</div></div>
+      <div class="stat-card overdue"><div class="stat-label">เลยกำหนด</div><div class="stat-value" id="s-overdue">0</div><div class="stat-sub">งาน</div></div>
+    </div>
+    <div class="dash-grid">
+      <div class="card">
+        <div class="card-title">📊 สถิติงานรายเดือน</div>
+        <canvas id="chart-monthly" height="180"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">🎯 การกระจายตามสถานะ</div>
+        <div class="status-row" id="status-dots"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">🕐 งานล่าสุด</div>
+      <div id="recent-tasks"></div>
+    </div>
+  </div>
+
+  <!-- TASK LIST -->
+  <div class="page" id="page-tasklist">
+    <div class="section-header">
+      <div>
+        <h2>รายการงานทั้งหมด</h2>
+        <div style="font-size:13px;color:var(--gray);margin-top:2px">จัดการและติดตามงานของคุณ</div>
+      </div>
+    </div>
+    <div class="filters">
+      <div class="filter-row">
+        <input class="filter-search" id="f-search" placeholder="ค้นหาหัวข้องาน, รายละเอียด..." oninput="applyFilters()">
+        <select class="filter-select" id="f-status" onchange="applyFilters()">
+          <option value="">เลือกสถานะ</option>
+          <option>เสร็จแล้ว</option>
+          <option>กำลังดำเนินการ</option>
+          <option>ยังไม่ได้เริ่ม</option>
+          <option>รอการอนุมัติ</option>
+          <option>ถูกยกเลิก</option>
+        </select>
+        <select class="filter-select" id="f-category" onchange="applyFilters()">
+          <option value="">เลือกประเภท</option>
+        </select>
+        <input type="date" class="filter-date" id="f-date-start" onchange="applyFilters()">
+        <input type="date" class="filter-date" id="f-date-end" onchange="applyFilters()">
+        <button class="btn-clear" onclick="clearFilters()">✕ ล้างตัวกรอง</button>
+      </div>
+      <div class="filter-found" id="filter-found"></div>
+    </div>
+    <div class="table-wrap">
+      <div class="table-header">
+        <div class="table-title">รายการงาน</div>
+        <div class="table-info" id="table-info"></div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:50px">ลำดับ</th>
+            <th>หัวข้องาน</th>
+            <th style="width:120px">ประเภท</th>
+            <th style="width:130px">สถานะ</th>
+            <th style="width:110px">วันที่เริ่ม</th>
+            <th style="width:110px">กำหนดเสร็จ</th>
+            <th style="width:90px">การจัดการ</th>
+          </tr>
+        </thead>
+        <tbody id="task-tbody"></tbody>
+      </table>
+      <div class="pagination" id="pagination"></div>
+    </div>
+  </div>
+
+  <!-- TASK DETAIL -->
+  <div class="page" id="page-detail">
+    <button class="back-btn" onclick="showPage('tasklist')">← กลับ</button>
+    <div id="detail-content"></div>
+  </div>
+
+  <!-- REPORTS -->
+  <div class="page" id="page-reports">
+    <div class="section-header"><h2>รายงาน</h2></div>
+    <div class="report-nav">
+      <button class="report-tab active" onclick="showReport('daily',this)">Daily Report</button>
+      <button class="report-tab" onclick="showReport('weekly',this)">สัปดาห์นี้</button>
+      <button class="report-tab" onclick="showReport('monthly',this)">รายเดือน</button>
+      <button class="report-tab" onclick="showReport('yearly',this)">รายปี</button>
+    </div>
+    <div id="report-content"></div>
+  </div>
+
+</main>
+
+<!-- HOVER CARD -->
+<div class="hover-card" id="hover-card">
+  <h4 id="hc-title"></h4>
+  <p id="hc-desc"></p>
+</div>
+
+<!-- TASK MODAL -->
+<div class="modal-overlay" id="task-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">เพิ่มงานใหม่</div>
+      <button class="btn-close" onclick="closeTaskModal()">✕</button>
+    </div>
+    <form id="task-form" onsubmit="saveTask(event)">
+      <input type="hidden" id="edit-id">
+      <div class="form-grid">
+        <!-- TH/EN title -->
+        <div class="form-group">
+          <label>หัวข้องาน (TH) <span class="req">*</span></label>
+          <input class="form-input" id="f-title-th" required placeholder="ชื่องานภาษาไทย">
+        </div>
+        <div class="form-group">
+          <label>Title (EN)</label>
+          <input class="form-input" id="f-title-en" placeholder="Task title in English">
+        </div>
+        <!-- category / status -->
+        <div class="form-group">
+          <label>ประเภทงาน</label>
+          <input class="form-input" id="f-category" list="category-list" placeholder="เช่น Google Ads, Meta, Reporting">
+          <datalist id="category-list"></datalist>
+        </div>
+        <div class="form-group">
+          <label>สถานะ</label>
+          <select class="form-select" id="f-status-form">
+            <option>ยังไม่ได้เริ่ม</option>
+            <option>กำลังดำเนินการ</option>
+            <option>เสร็จแล้ว</option>
+            <option>รอการอนุมัติ</option>
+            <option>ถูกยกเลิก</option>
+          </select>
+        </div>
+        <!-- dates -->
+        <div class="form-group">
+          <label>วันที่เริ่ม</label>
+          <input type="date" class="form-input" id="f-start">
+        </div>
+        <div class="form-group">
+          <label>กำหนดเสร็จ</label>
+          <input type="date" class="form-input" id="f-deadline">
+        </div>
+        <!-- body TH/EN -->
+        <div class="form-group form-full">
+          <label>รายละเอียด (TH)</label>
+          <textarea class="form-textarea" id="f-body-th" placeholder="รายละเอียดงานภาษาไทย"></textarea>
+        </div>
+        <div class="form-group form-full">
+          <label>Details (EN)</label>
+          <textarea class="form-textarea" id="f-body-en" placeholder="Task details in English"></textarea>
+        </div>
+        <!-- memo / urls -->
+        <div class="form-group form-full">
+          <label>บันทึกเพิ่มเติม</label>
+          <textarea class="form-textarea" id="f-memo" style="min-height:60px" placeholder="หมายเหตุหรือข้อมูลเพิ่มเติม"></textarea>
+        </div>
+        <div class="form-group form-full">
+          <label>URL ที่เกี่ยวข้อง</label>
+          <input class="form-input" id="f-urls" placeholder="https://... (หลายลิงก์คั่นด้วย Enter)">
+        </div>
+        <!-- priority -->
+        <div class="form-group">
+          <label>Priority</label>
+          <select class="form-select" id="f-priority">
+            <option>P1</option>
+            <option selected>P2</option>
+            <option>P3</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>วันที่บันทึก</label>
+          <input type="date" class="form-input" id="f-task-date">
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn-lg btn-outline" onclick="closeTaskModal()">ยกเลิก</button>
+        <button type="submit" class="btn-lg btn-purple">💾 บันทึก</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://wahjqwjclmrdqvnsxaof.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndhaGpxd2pjbG1yZHF2bnN4YW9mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQzMzgzOTcsImV4cCI6MjA5OTkxNDM5N30.ceqAZXuq9lOVixo_aVzw85fFL-E8P1PfE1G5POdI_JM';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let lang = 'th';
+let allTasks = [];
+let filteredTasks = [];
+let currentPage = 1;
+const PAGE_SIZE = 10;
+let monthlyChart = null;
+let currentDetailId = null;
+
+// ---- LANG ----
+function setLang(l) {
+  lang = l;
+  document.getElementById('btn-th').classList.toggle('active', l === 'th');
+  document.getElementById('btn-en').classList.toggle('active', l === 'en');
+  document.querySelectorAll('.en-content').forEach(el => {
+    el.style.display = l === 'en' ? 'block' : 'none';
+  });
+  if (allTasks.length) renderTaskTable();
+  if (currentDetailId) renderDetail(currentDetailId);
+}
+
+// ---- PAGES ----
+function showPage(p) {
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('page-' + p).classList.add('active');
+  const idx = {dashboard:0, tasklist:1, reports:2};
+  document.querySelectorAll('.nav-btn')[idx[p]]?.classList.add('active');
+  if (p === 'dashboard') loadDashboard();
+  if (p === 'tasklist') loadTaskList();
+  if (p === 'reports') loadReport('daily');
+}
+
+// ---- TOAST ----
+function toast(msg, dur=2500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+
+// ---- STATUS BADGE ----
+function statusBadge(s) {
+  const map = { 'เสร็จแล้ว':'done', 'กำลังดำเนินการ':'doing', 'ยังไม่ได้เริ่ม':'todo', 'รอการอนุมัติ':'pending', 'ถูกยกเลิก':'cancelled' };
+  return `<span class="badge ${map[s]||'todo'}">${s}</span>`;
+}
+
+function statusDotClass(s) {
+  const map = { 'เสร็จแล้ว':'green', 'กำลังดำเนินการ':'orange', 'ยังไม่ได้เริ่ม':'gray', 'รอการอนุมัติ':'blue', 'ถูกยกเลิก':'red' };
+  return map[s] || 'gray';
+}
+
+function fmtDate(d) {
+  if (!d) return '—';
+  const dt = new Date(d);
+  return dt.toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'numeric' });
+}
+
+// ---- DASHBOARD ----
+async function loadDashboard() {
+  const { data } = await sb.from('tasks').select('*').order('created_at', { ascending: false });
+  if (!data) return;
+  allTasks = data;
+
+  const today = new Date().toISOString().split('T')[0];
+  const done = data.filter(t => t.status === 'เสร็จแล้ว').length;
+  const doing = data.filter(t => t.status === 'กำลังดำเนินการ').length;
+  const overdue = data.filter(t => t.deadline && t.deadline < today && t.status !== 'เสร็จแล้ว' && t.status !== 'ถูกยกเลิก').length;
+
+  document.getElementById('s-total').textContent = data.length;
+  document.getElementById('s-done').textContent = done;
+  document.getElementById('s-done-pct').textContent = data.length ? Math.round(done/data.length*100)+'%' : '0%';
+  document.getElementById('s-doing').textContent = doing;
+  document.getElementById('s-overdue').textContent = overdue;
+
+  // Status dots
+  const statuses = ['เสร็จแล้ว','กำลังดำเนินการ','ยังไม่ได้เริ่ม','รอการอนุมัติ','ถูกยกเลิก'];
+  const labels = ['เสร็จแล้ว','ดำเนินการ','ยังไม่เริ่ม','รออนุมัติ','ยกเลิก'];
+  const dotsEl = document.getElementById('status-dots');
+  dotsEl.innerHTML = statuses.map((s,i) => {
+    const cnt = data.filter(t => t.status === s).length;
+    return `<div class="status-dot"><div class="dot ${statusDotClass(s)}">${cnt}</div><label>${labels[i]}</label></div>`;
+  }).join('');
+
+  // Monthly chart
+  const months = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  const year = new Date().getFullYear();
+  const counts = Array(12).fill(0);
+  data.forEach(t => {
+    const d = new Date(t.task_date || t.created_at);
+    if (d.getFullYear() === year) counts[d.getMonth()]++;
+  });
+  if (monthlyChart) monthlyChart.destroy();
+  monthlyChart = new Chart(document.getElementById('chart-monthly'), {
+    type: 'bar',
+    data: { labels: months, datasets: [{ data: counts, backgroundColor: '#7C3AED', borderRadius: 6 }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+  });
+
+  // Recent tasks
+  const recent = data.slice(0, 5);
+  document.getElementById('recent-tasks').innerHTML = recent.length ? recent.map(t => `
+    <div class="report-task-row" onclick="viewTask('${t.id}')" style="cursor:pointer">
+      <div>${statusBadge(t.status)}</div>
+      <div>
+        <div class="report-task-title">${lang==='en' && t.title_en ? t.title_en : t.title_th}</div>
+        <div class="report-task-desc">${fmtDate(t.task_date || t.start_date)}</div>
+      </div>
+    </div>`).join('') : '<div class="empty"><div class="empty-icon">📭</div><p>ยังไม่มีงาน</p></div>';
+}
+
+// ---- TASK LIST ----
+async function loadTaskList() {
+  const { data } = await sb.from('tasks').select('*').order('task_number', { ascending: false });
+  allTasks = data || [];
+  // Fill category filter
+  const cats = [...new Set(allTasks.map(t => t.category).filter(Boolean))];
+  const sel = document.getElementById('f-category');
+  sel.innerHTML = '<option value="">เลือกประเภท</option>' + cats.map(c => `<option>${c}</option>`).join('');
+  // Fill category datalist
+  const dl = document.getElementById('category-list');
+  dl.innerHTML = cats.map(c => `<option>${c}</option>`).join('');
+  applyFilters();
+}
+
+function applyFilters() {
+  const q = document.getElementById('f-search').value.toLowerCase();
+  const st = document.getElementById('f-status').value;
+  const cat = document.getElementById('f-category').value;
+  const ds = document.getElementById('f-date-start').value;
+  const de = document.getElementById('f-date-end').value;
+  filteredTasks = allTasks.filter(t => {
+    if (q && !t.title_th.toLowerCase().includes(q) && !(t.title_en||'').toLowerCase().includes(q) && !(t.body_th||'').toLowerCase().includes(q)) return false;
+    if (st && t.status !== st) return false;
+    if (cat && t.category !== cat) return false;
+    const d = t.task_date || t.start_date || t.created_at?.split('T')[0];
+    if (ds && d < ds) return false;
+    if (de && d > de) return false;
+    return true;
+  });
+  currentPage = 1;
+  document.getElementById('filter-found').textContent = `พบ ${filteredTasks.length} จาก ${allTasks.length} งาน`;
+  renderTaskTable();
+}
+
+function clearFilters() {
+  ['f-search','f-date-start','f-date-end'].forEach(id => document.getElementById(id).value = '');
+  ['f-status','f-category'].forEach(id => document.getElementById(id).value = '');
+  applyFilters();
+}
+
+function renderTaskTable() {
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const page = filteredTasks.slice(start, start + PAGE_SIZE);
+  const tbody = document.getElementById('task-tbody');
+  tbody.innerHTML = page.length ? page.map(t => {
+    const title = lang === 'en' && t.title_en ? t.title_en : t.title_th;
+    const desc = lang === 'en' && t.body_en ? t.body_en : (t.body_th || '');
+    const descText = desc.replace(/<[^>]*>/g,'').slice(0,80);
+    return `<tr>
+      <td>${t.task_number}</td>
+      <td>
+        <div class="task-title" onclick="viewTask('${t.id}')"
+          onmouseenter="showHover(event,'${t.id}')" onmouseleave="hideHover()">${title}</div>
+        <div class="task-desc">${descText}</div>
+      </td>
+      <td><span style="font-size:13px;color:var(--gray)">${t.category||'—'}</span></td>
+      <td>${statusBadge(t.status)}</td>
+      <td style="font-size:13px">${fmtDate(t.start_date)}</td>
+      <td style="font-size:13px">${fmtDate(t.deadline)}</td>
+      <td><div class="actions">
+        <button class="btn-icon" onclick="viewTask('${t.id}')" title="ดู">👁</button>
+        <button class="btn-icon" onclick="editTask('${t.id}')" title="แก้ไข">✏️</button>
+        <button class="btn-icon del" onclick="deleteTask('${t.id}')" title="ลบ">🗑</button>
+      </div></td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="7"><div class="empty"><div class="empty-icon">📭</div><p>ไม่พบงาน</p></div></td></tr>`;
+
+  const total = filteredTasks.length;
+  const pages = Math.ceil(total / PAGE_SIZE);
+  document.getElementById('table-info').textContent = `แสดง ${Math.min(start+1,total)}–${Math.min(start+PAGE_SIZE,total)} จาก ${total} งาน`;
+  const pg = document.getElementById('pagination');
+  if (pages <= 1) { pg.innerHTML = ''; return; }
+  let html = `<button class="pg-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?'disabled':''}>‹</button>`;
+  for (let i=1;i<=pages;i++) html += `<button class="pg-btn ${i===currentPage?'active':''}" onclick="goPage(${i})">${i}</button>`;
+  html += `<button class="pg-btn" onclick="goPage(${currentPage+1})" ${currentPage===pages?'disabled':''}>›</button>`;
+  pg.innerHTML = html;
+}
+
+function goPage(p) {
+  const pages = Math.ceil(filteredTasks.length / PAGE_SIZE);
+  if (p < 1 || p > pages) return;
+  currentPage = p;
+  renderTaskTable();
+}
+
+// ---- HOVER CARD ----
+function showHover(e, id) {
+  const t = allTasks.find(x => x.id === id);
+  if (!t) return;
+  const title = lang === 'en' && t.title_en ? t.title_en : t.title_th;
+  const desc = (lang === 'en' && t.body_en ? t.body_en : (t.body_th||'')).replace(/<[^>]*>/g,'').slice(0,120);
+  document.getElementById('hc-title').textContent = title;
+  document.getElementById('hc-desc').textContent = desc || '—';
+  const hc = document.getElementById('hover-card');
+  hc.classList.add('show');
+  positionHover(e);
+}
+function hideHover() { document.getElementById('hover-card').classList.remove('show'); }
+document.addEventListener('mousemove', e => {
+  const hc = document.getElementById('hover-card');
+  if (hc.classList.contains('show')) positionHover(e);
+});
+function positionHover(e) {
+  const hc = document.getElementById('hover-card');
+  let x = e.clientX + 16, y = e.clientY + 16;
+  if (x + 320 > window.innerWidth) x = e.clientX - 336;
+  if (y + 160 > window.innerHeight) y = e.clientY - 160;
+  hc.style.left = x + 'px';
+  hc.style.top = y + 'px';
+}
+
+// ---- TASK DETAIL ----
+async function viewTask(id) {
+  currentDetailId = id;
+  showPage('detail');
+  await renderDetail(id);
+}
+
+async function renderDetail(id) {
+  const { data: t } = await sb.from('tasks').select('*').eq('id', id).single();
+  if (!t) return;
+  const [{ data: subs }, { data: checks }, { data: images }, { data: links }, { data: tp }] = await Promise.all([
+    sb.from('subtasks').select('*').eq('task_id', id).order('sort_order'),
+    sb.from('checklist_items').select('*').eq('task_id', id).order('sort_order'),
+    sb.from('task_images').select('*').eq('task_id', id),
+    sb.from('task_links').select('*,linked:linked_task_id(id,task_number,title_th,title_en)').eq('task_id', id),
+    sb.from('task_people').select('*,person:person_id(*)').eq('task_id', id),
+  ]);
+
+  const title = lang==='en' && t.title_en ? t.title_en : t.title_th;
+  const bodyTH = t.body_th || '';
+  const bodyEN = t.body_en || '';
+
+  document.getElementById('detail-content').innerHTML = `
+    <div class="detail-header">
+      <div class="detail-badges">
+        <span style="background:var(--purple-light);color:var(--purple);padding:4px 10px;border-radius:20px;font-size:13px;font-weight:600">งานที่ ${t.task_number}</span>
+        ${statusBadge(t.status)}
+        <span style="background:#F3F4F6;color:#6B7280;padding:4px 10px;border-radius:20px;font-size:12px">${t.priority||'P2'}</span>
+      </div>
+      <div class="detail-title">${lang==='en' && t.title_en ? t.title_en : t.title_th}</div>
+      ${lang==='en' && t.title_en ? '' : (t.title_en ? `<div class="detail-title-en">${t.title_en}</div>` : '')}
+      <div style="display:flex;gap:10px;margin-top:10px">
+        <button class="btn-sm btn-purple" onclick="editTask('${t.id}')">✏️ แก้ไข</button>
+        <button class="btn-sm btn-outline" onclick="deleteTask('${t.id}')">🗑 ลบ</button>
+      </div>
+    </div>
+    <div class="detail-grid">
+      <div>
+        <div class="detail-section">
+          <h3>📋 ข้อมูลงาน</h3>
+          <div class="detail-row">
+            <div class="detail-field"><label>วันที่เริ่ม</label><p>${fmtDate(t.start_date)}</p></div>
+            <div class="detail-field"><label>กำหนดเสร็จ</label><p>${fmtDate(t.deadline)}</p></div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-field"><label>ประเภทงาน</label><p>${t.category||'—'}</p></div>
+            <div class="detail-field"><label>วันที่บันทึก</label><p>${fmtDate(t.task_date)}</p></div>
+          </div>
+          ${bodyTH ? `<div style="margin-top:12px"><div class="lang-label">🇹🇭 TH</div><div class="detail-body">${bodyTH}</div></div>` : ''}
+          ${bodyEN ? `<div style="margin-top:10px;display:${lang==='en'?'block':'block'}"><div class="lang-label">🇬🇧 EN</div><div class="detail-body en-content" style="display:${lang==='en'?'block':'block'}">${bodyEN}</div></div>` : ''}
+          ${t.memo ? `<div style="margin-top:12px;padding:12px;background:var(--gray-light);border-radius:8px;font-size:14px"><strong>บันทึกเพิ่มเติม:</strong> ${t.memo}</div>` : ''}
+          ${t.related_urls ? `<div style="margin-top:12px"><div class="lang-label">🔗 URLs</div>${t.related_urls.split(/\n|,/).filter(Boolean).map(u=>`<div><a href="${u.trim()}" target="_blank" style="color:var(--purple);font-size:13px">${u.trim()}</a></div>`).join('')}</div>` : ''}
+        </div>
+
+        ${(tp&&tp.length) ? `<div class="detail-section">
+          <h3>👤 ผู้ที่เกี่ยวข้อง</h3>
+          <div class="chips">${tp.map(p=>`<span class="chip">${p.person?.name||''} <small>(${p.involvement})</small></span>`).join('')}</div>
+        </div>` : ''}
+
+        ${(links&&links.length) ? `<div class="detail-section">
+          <h3>🔗 อ้างอิงงานเก่า</h3>
+          ${links.map(l=>`<div class="linked-task" onclick="viewTask('${l.linked?.id}')">#${l.linked?.task_number} ${lang==='en'&&l.linked?.title_en?l.linked.title_en:l.linked?.title_th}</div>`).join('')}
+        </div>` : ''}
+
+        ${(images&&images.length) ? `<div class="detail-section">
+          <h3>🖼 รูปภาพ</h3>
+          <div class="images-grid">${images.map(img=>`<img class="img-thumb" src="${getImageUrl(img.storage_path)}" alt="${img.caption||''}" onclick="window.open('${getImageUrl(img.storage_path)}','_blank')">`).join('')}</div>
+        </div>` : ''}
+
+        ${subs&&subs.length ? `<div class="detail-section">
+          <h3>📌 งานย่อย (${subs.filter(s=>s.is_done).length}/${subs.length})</h3>
+          ${subs.map(s=>`<div class="check-item ${s.is_done?'done':''}">
+            <input type="checkbox" ${s.is_done?'checked':''} onchange="toggleSub('${s.id}',this.checked)">
+            <label>${lang==='en'&&s.title_en?s.title_en:s.title_th}</label>
+          </div>`).join('')}
+        </div>` : ''}
+
+        ${checks&&checks.length ? `<div class="detail-section">
+          <h3>✅ Checklist (${checks.filter(c=>c.is_done).length}/${checks.length})</h3>
+          ${checks.map(c=>`<div class="check-item ${c.is_done?'done':''}">
+            <input type="checkbox" ${c.is_done?'checked':''} onchange="toggleCheck('${c.id}',this.checked)">
+            <label>${lang==='en'&&c.label_en?c.label_en:c.label_th}</label>
+          </div>`).join('')}
+        </div>` : ''}
+      </div>
+
+      <div>
+        <div class="detail-section">
+          <h3>📅 ประวัติ</h3>
+          <div style="font-size:13px;color:var(--gray)">สร้างเมื่อ: ${fmtDate(t.created_at?.split('T')[0])}</div>
+          ${t.updated_at !== t.created_at ? `<div style="font-size:13px;color:var(--gray);margin-top:4px">แก้ไขล่าสุด: ${fmtDate(t.updated_at?.split('T')[0])}</div>` : ''}
+        </div>
+      </div>
+    </div>`;
+}
+
+function getImageUrl(path) {
+  return `${SUPABASE_URL}/storage/v1/object/public/task-images/${path}`;
+}
+
+async function toggleSub(id, v) {
+  await sb.from('subtasks').update({ is_done: v }).eq('id', id);
+}
+async function toggleCheck(id, v) {
+  await sb.from('checklist_items').update({ is_done: v }).eq('id', id);
+}
+
+// ---- TASK MODAL ----
+function openTaskModal(task=null) {
+  document.getElementById('modal-title').textContent = task ? 'แก้ไขงาน' : 'เพิ่มงานใหม่';
+  document.getElementById('edit-id').value = task?.id || '';
+  document.getElementById('f-title-th').value = task?.title_th || '';
+  document.getElementById('f-title-en').value = task?.title_en || '';
+  document.getElementById('f-category').value = task?.category || '';
+  document.getElementById('f-status-form').value = task?.status || 'ยังไม่ได้เริ่ม';
+  document.getElementById('f-start').value = task?.start_date || '';
+  document.getElementById('f-deadline').value = task?.deadline || '';
+  document.getElementById('f-body-th').value = task?.body_th || '';
+  document.getElementById('f-body-en').value = task?.body_en || '';
+  document.getElementById('f-memo').value = task?.memo || '';
+  document.getElementById('f-urls').value = task?.related_urls || '';
+  document.getElementById('f-priority').value = task?.priority || 'P2';
+  document.getElementById('f-task-date').value = task?.task_date || new Date().toISOString().split('T')[0];
+  document.getElementById('task-modal').classList.add('show');
+}
+
+function closeTaskModal() {
+  document.getElementById('task-modal').classList.remove('show');
+}
+
+async function saveTask(e) {
+  e.preventDefault();
+  const id = document.getElementById('edit-id').value;
+  const payload = {
+    title_th: document.getElementById('f-title-th').value,
+    title_en: document.getElementById('f-title-en').value,
+    category: document.getElementById('f-category').value,
+    status: document.getElementById('f-status-form').value,
+    start_date: document.getElementById('f-start').value || null,
+    deadline: document.getElementById('f-deadline').value || null,
+    body_th: document.getElementById('f-body-th').value,
+    body_en: document.getElementById('f-body-en').value,
+    memo: document.getElementById('f-memo').value,
+    related_urls: document.getElementById('f-urls').value,
+    priority: document.getElementById('f-priority').value,
+    task_date: document.getElementById('f-task-date').value || null,
+  };
+  if (id) {
+    await sb.from('tasks').update(payload).eq('id', id);
+    toast('✅ บันทึกเรียบร้อย');
+  } else {
+    await sb.from('tasks').insert(payload);
+    toast('✅ เพิ่มงานเรียบร้อย');
+  }
+  closeTaskModal();
+  loadTaskList();
+  if (id && currentDetailId === id) renderDetail(id);
+}
+
+async function editTask(id) {
+  const { data: t } = await sb.from('tasks').select('*').eq('id', id).single();
+  openTaskModal(t);
+}
+
+async function deleteTask(id) {
+  if (!confirm('ยืนยันลบงานนี้?')) return;
+  await sb.from('tasks').delete().eq('id', id);
+  toast('🗑 ลบงานเรียบร้อย');
+  if (document.getElementById('page-detail').classList.contains('active')) showPage('tasklist');
+  else loadTaskList();
+}
+
+// ---- REPORTS ----
+function showReport(type, btn) {
+  document.querySelectorAll('.report-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadReport(type);
+}
+
+async function loadReport(type) {
+  const { data } = await sb.from('tasks').select('*').order('task_date', { ascending: false });
+  if (!data) return;
+
+  const today = new Date();
+  const todayStr = today.toISOString().split('T')[0];
+  let html = '';
+
+  if (type === 'daily') {
+    const yday = new Date(today); yday.setDate(yday.getDate()-1);
+    const ydayStr = yday.toISOString().split('T')[0];
+    const todayTasks = data.filter(t => (t.task_date||t.created_at?.split('T')[0]) === todayStr);
+    const ydayTasks = data.filter(t => (t.task_date||t.created_at?.split('T')[0]) === ydayStr);
+    const pending = data.filter(t => t.status === 'กำลังดำเนินการ' || t.status === 'ยังไม่ได้เริ่ม');
+
+    html = `
+      ${reportBlock('✅ วันนี้ทำ', todayTasks)}
+      ${reportBlock('⬅️ เมื่อวานทำ', ydayTasks)}
+      ${reportBlock('⏳ งานค้าง / กำลังดำเนินการ', pending)}
+      <div class="report-block">
+        <h3>📋 Daily Report Format (Copy)</h3>
+        <pre style="font-size:13px;white-space:pre-wrap;color:var(--gray);line-height:1.8">**Yesterday:**
+${ydayTasks.map(t=>`• ${lang==='en'&&t.title_en?t.title_en:t.title_th}`).join('\n') || '—'}
+
+**Today:**
+${todayTasks.map(t=>`• ${lang==='en'&&t.title_en?t.title_en:t.title_th}`).join('\n') || '—'}
+
+**Pending:**
+${pending.map(t=>`• ${lang==='en'&&t.title_en?t.title_en:t.title_th}`).join('\n') || '—'}</pre>
+        <button class="btn-sm btn-purple" onclick="copyReport(this)">📋 Copy</button>
+      </div>`;
+  } else if (type === 'weekly') {
+    const mon = new Date(today); mon.setDate(today.getDate() - today.getDay() + 1);
+    const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+    const weekTasks = data.filter(t => { const d = t.task_date||t.created_at?.split('T')[0]; return d >= mon.toISOString().split('T')[0] && d <= sun.toISOString().split('T')[0]; });
+    html = `<div class="report-block"><h3>📅 ${fmtDate(mon.toISOString().split('T')[0])} — ${fmtDate(sun.toISOString().split('T')[0])}</h3>
+      <div style="display:flex;gap:16px;margin-bottom:16px">
+        <span class="badge done">เสร็จ ${weekTasks.filter(t=>t.status==='เสร็จแล้ว').length}</span>
+        <span class="badge doing">ดำเนินการ ${weekTasks.filter(t=>t.status==='กำลังดำเนินการ').length}</span>
+        <span class="badge todo">รวม ${weekTasks.length}</span>
+      </div></div>
+      ${reportBlock('งานสัปดาห์นี้', weekTasks)}`;
+  } else if (type === 'monthly') {
+    const months = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+    const year = today.getFullYear();
+    html = '';
+    for (let m=today.getMonth(); m>=0; m--) {
+      const mTasks = data.filter(t => { const d = new Date(t.task_date||t.created_at); return d.getFullYear()===year && d.getMonth()===m; });
+      if (mTasks.length) html += reportBlock(`${months[m]} ${year}`, mTasks);
+    }
+    if (!html) html = '<div class="empty"><div class="empty-icon">📭</div><p>ไม่มีข้อมูล</p></div>';
+  } else if (type === 'yearly') {
+    const years = [...new Set(data.map(t => new Date(t.task_date||t.created_at).getFullYear()))].sort((a,b)=>b-a);
+    html = years.map(yr => {
+      const yTasks = data.filter(t => new Date(t.task_date||t.created_at).getFullYear()===yr);
+      return reportBlock(`ปี ${yr} (${yTasks.length} งาน)`, yTasks);
+    }).join('') || '<div class="empty"><div class="empty-icon">📭</div><p>ไม่มีข้อมูล</p></div>';
+  }
+
+  document.getElementById('report-content').innerHTML = html;
+}
+
+function reportBlock(title, tasks) {
+  if (!tasks || !tasks.length) return `<div class="report-block"><h3>${title}</h3><p style="color:var(--gray);font-size:13px">ไม่มีงาน</p></div>`;
+  return `<div class="report-block"><h3>${title} (${tasks.length})</h3>
+    ${tasks.map(t=>`<div class="report-task-row" onclick="viewTask('${t.id}')" style="cursor:pointer">
+      <div>${statusBadge(t.status)}</div>
+      <div>
+        <div class="report-task-title">${lang==='en'&&t.title_en?t.title_en:t.title_th}</div>
+        <div class="report-task-desc">${t.category||''} ${t.category&&t.task_date?'•':''} ${fmtDate(t.task_date)}</div>
+      </div>
+    </div>`).join('')}
+  </div>`;
+}
+
+function copyReport(btn) {
+  const pre = btn.previousElementSibling;
+  navigator.clipboard.writeText(pre.textContent).then(() => toast('📋 Copied!'));
+}
+
+// ---- INIT ----
+loadDashboard();
+</script>
+</body>
+</html>
