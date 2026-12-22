@@ -210,6 +210,44 @@ hr.div{border:none;border-top:1px solid var(--border);margin:16px 0}
   .stats-grid{grid-template-columns:repeat(2,1fr)} .dash-grid{grid-template-columns:1fr}
   .form-row{grid-template-columns:1fr} .d-panel{width:100%}
 }
+/* ── DEADLINE COUNTDOWN ── */
+.dl{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:5px;white-space:nowrap}
+.dl-ok{background:#D1FAE5;color:#065F46}
+.dl-soon{background:#FEF3C7;color:#92400E}
+.dl-urgent{background:#FEE2E2;color:#991B1B}
+.dl-today{background:#EF4444;color:#fff}
+.dl-over{background:#7F1D1D;color:#fff}
+/* ── TASK NUMBER ── */
+.task-num{font-size:11px;color:var(--muted);font-weight:500;padding-right:2px;white-space:nowrap}
+/* ── SORT HEADER ── */
+.th-sort{cursor:pointer;user-select:none;white-space:nowrap}
+.th-sort:hover{color:var(--text)}
+/* ── FILTER CHIPS ── */
+.chips-row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.chip{padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500;border:1px solid var(--border);background:var(--surface);cursor:pointer;color:var(--muted);transition:all .15s;user-select:none}
+.chip:hover{border-color:var(--primary);color:var(--primary)}
+.chip.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+/* ── QUICK STATUS ── */
+.qs-sel{padding:5px 9px;border:1px solid var(--border);border-radius:7px;font-size:12px;background:var(--surface);cursor:pointer;outline:none;font-family:inherit}
+.qs-sel:focus{border-color:var(--primary)}
+/* ── LOADING ROW ── */
+.loading-row{text-align:center;padding:36px;color:var(--muted);font-size:13px}
+/* ── OVERDUE ROW ── */
+.ov-row td{background:rgba(239,68,68,.04)}
+/* ── EXPORT BTN ── */
+.btn-csv{padding:7px 11px;font-size:12px;white-space:nowrap}
+/* ── TASK LINKS ── */
+.link-search{width:100%;padding:8px 11px;border:1px solid var(--border);border-radius:7px;font-size:13px;outline:none;font-family:inherit;background:var(--surface);box-sizing:border-box}
+.link-search:focus{border-color:var(--primary)}
+.link-results{max-height:150px;overflow-y:auto;border:1px solid var(--border);border-top:none;border-radius:0 0 7px 7px;display:none;background:var(--surface)}
+.link-results.show{display:block}
+.link-opt{padding:8px 12px;cursor:pointer;font-size:12.5px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.link-opt:last-child{border-bottom:none}
+.link-opt:hover{background:var(--primary-light);color:var(--primary)}
+.linked-tags{display:flex;flex-wrap:wrap;gap:6px;min-height:24px;margin-top:4px}
+.linked-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;background:var(--primary-light);color:var(--primary);border-radius:5px;font-size:12px;font-weight:500;border:1px solid rgba(99,102,241,.2)}
+.linked-chip button{background:none;border:none;cursor:pointer;color:inherit;font-size:12px;padding:0 2px;line-height:1;opacity:.7}
+.linked-chip button:hover{opacity:1}
 </style>
 </head>
 <body>
@@ -262,9 +300,23 @@ hr.div{border:none;border-top:1px solid var(--border);margin:16px 0}
             <option>Done</option><option>In Progress</option><option>Not Started</option><option>Ongoing</option><option>Missing</option>
           </select>
           <select class="f-sel" id="f-cat" onchange="applyFilters()"><option value="" data-i18n="f_all_c">All Categories</option></select>
+          <select class="f-sel" id="f-pri" onchange="applyFilters()">
+            <option value="">All Priority</option>
+            <option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
+          </select>
+          <select class="f-sel" id="f-src" onchange="applyFilters()">
+            <option value="">All Sources</option>
+            <option value="roai">ROAI sync</option><option value="manual">Manual</option>
+          </select>
           <input class="f-date" type="date" id="f-d1" onchange="applyFilters()">
           <input class="f-date" type="date" id="f-d2" onchange="applyFilters()">
           <button class="btn btn-ghost btn-sm" onclick="clearF()" data-i18n="btn_clear">Clear</button>
+          <button class="btn btn-ghost btn-sm btn-csv" onclick="exportCSV()">⬇ CSV</button>
+        </div>
+        <div class="chips-row">
+          <span class="chip" id="chip-overdue" onclick="toggleChip('overdue')">🔴 Overdue</span>
+          <span class="chip" id="chip-thisweek" onclick="toggleChip('thisweek')">📅 This week</span>
+          <span class="chip" id="chip-nodeadline" onclick="toggleChip('nodeadline')">— No deadline</span>
         </div>
       </div>
       <div id="tbl-wrap"></div>
@@ -294,6 +346,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:16px 0}
       <div class="d-tags" id="dp-tags"></div>
     </div>
     <div class="d-actions">
+      <select class="qs-sel" id="dp-status" onchange="quickStatus()"></select>
       <button class="btn btn-ghost btn-sm" id="dp-edit" data-i18n="btn_edit">Edit</button>
       <button class="btn btn-ghost btn-sm" onclick="closeDetail()">✕</button>
     </div>
@@ -334,7 +387,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:16px 0}
       <div class="form-group"><label class="form-label" data-i18n="f_body_en">Description (EN)</label><textarea class="form-ta" id="m-ben"></textarea></div>
       <div class="form-group"><label class="form-label" data-i18n="f_body_th">Description (TH)</label><textarea class="form-ta" id="m-bth"></textarea></div>
       <hr class="div">
-      <div class="form-group"><label class="form-label" data-i18n="f_people">Related People</label><input class="form-input" id="m-ppl" type="text" placeholder="e.g. Alice, Bob"></div>
+      <div class="form-group"><label class="form-label" data-i18n="f_people">Related People</label><input class="form-input" id="m-ppl" type="text" placeholder="e.g. Alice, Bob" list="people-list"><datalist id="people-list"></datalist></div>
       <div class="form-group"><label class="form-label" data-i18n="f_urls">Related URLs</label><textarea class="form-ta" id="m-urls" style="min-height:58px" placeholder="https://...&#10;One URL per line"></textarea></div>
       <div class="form-group"><label class="form-label" data-i18n="f_memo">Notes</label><textarea class="form-ta" id="m-memo" style="min-height:58px"></textarea></div>
       <hr class="div">
@@ -343,6 +396,13 @@ hr.div{border:none;border-top:1px solid var(--border);margin:16px 0}
         <div class="paste-area" id="paste-area" onclick="document.getElementById('img-file').click()">📋 Paste image (Ctrl+V) or click to upload</div>
         <input type="file" id="img-file" accept="image/*" multiple style="display:none" onchange="handleImgFiles(this.files);this.value=''">
         <div class="img-grid" id="img-grid"></div>
+      </div>
+      <hr class="div">
+      <div class="form-group">
+        <label class="form-label">Related Tasks</label>
+        <input class="link-search" id="link-q" placeholder="Search by title or #number…" oninput="searchLinks()" autocomplete="off">
+        <div class="link-results" id="link-results"></div>
+        <div class="linked-tags" id="linked-tags"></div>
       </div>
     </div>
     <div class="m-foot">
@@ -398,6 +458,7 @@ const L = {
     months:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
     of:'of', prev:'← Prev', next:'Next →',
     title_col:'Title', date_col:'Date',
+    r_copy_w:'📋 Weekly Report', f_source:'Source',
   },
   th: {
     nav_dash:'แดชบอร์ด', nav_tasks:'รายการงาน', nav_add:'เพิ่มงาน', nav_reports:'รายงาน',
@@ -421,6 +482,7 @@ const L = {
     months:['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'],
     of:'จาก', prev:'← ก่อน', next:'ต่อไป →',
     title_col:'ชื่องาน', date_col:'วันที่',
+    r_copy_w:'📋 Weekly Report', f_source:'แหล่งที่มา',
   }
 };
 
@@ -454,9 +516,13 @@ function applyI18n() {
 
 // ── STATE ─────────────────────────────────────────────
 let tasks = [], filtered = [], view = 'dashboard', page = 1, editId = null;
-let pendingImages = []; // {data: base64, id: uuid|null}
+let pendingImages = [], pendingLinks = [];
 const PER_PAGE = 20;
 let chartInst = null, curReport = 'daily';
+let sortCol = 'task_date', sortDir = -1;
+let activeChips = new Set();
+let cachedTasks = null, cacheTime = 0;
+let currentDetailId = null;
 
 // ── STATUS ────────────────────────────────────────────
 const S_CSS = { 'Done':'done','In Progress':'doing','Not Started':'todo','Ongoing':'ongoing','Missing':'missing' };
@@ -519,9 +585,14 @@ function rerender() {
 
 // ── DASHBOARD ─────────────────────────────────────────
 async function loadDash() {
-  const { data } = await sb.from('tasks').select('*').order('created_at',{ascending:false});
-  if (!data) return;
-  tasks = data;
+  const now = Date.now();
+  if (!cachedTasks || now - cacheTime > 60000) {
+    const { data: fetched } = await sb.from('tasks').select('*').order('created_at',{ascending:false});
+    if (!fetched) return;
+    cachedTasks = fetched; cacheTime = now;
+  }
+  tasks = cachedTasks;
+  const data = cachedTasks;
   const today = new Date().toISOString().split('T')[0];
   const done = data.filter(d => d.status==='Done').length;
   const doing = data.filter(d => d.status==='In Progress'||d.status==='Ongoing').length;
@@ -568,10 +639,20 @@ async function loadDash() {
 
 // ── TASKS ─────────────────────────────────────────────
 async function loadTasks() {
-  const { data } = await sb.from('tasks').select('*').order('created_at',{ascending:false});
-  if (!data) return;
-  tasks = data;
-  const cats = [...new Set(data.map(d => d.category).filter(Boolean))].sort();
+  document.getElementById('tbl-wrap').innerHTML = `<div class="loading-row">${_('loading')}</div>`;
+  const now = Date.now();
+  if (!cachedTasks || now - cacheTime > 60000) {
+    const { data: fetched } = await sb.from('tasks').select('*').order('task_number',{ascending:false});
+    if (!fetched) return;
+    cachedTasks = fetched; cacheTime = now;
+  }
+  tasks = cachedTasks;
+  // Build people datalist
+  const names = new Set();
+  tasks.forEach(t => { if (t.related_people) t.related_people.split(/[,;]/).forEach(n => { const s=n.trim(); if(s) names.add(s); }); });
+  const plist = document.getElementById('people-list');
+  if (plist) plist.innerHTML = [...names].sort().map(n => `<option value="${esc(n)}">`).join('');
+  const cats = [...new Set(tasks.map(d => d.category).filter(Boolean))].sort();
   const sel = document.getElementById('f-cat');
   const prev = sel.value;
   sel.innerHTML = `<option value="">${_('f_all_c')}</option>` + cats.map(c=>`<option>${esc(c)}</option>`).join('');
@@ -583,23 +664,53 @@ function applyFilters() {
   const q = document.getElementById('f-q').value.toLowerCase();
   const st = document.getElementById('f-status').value;
   const cat = document.getElementById('f-cat').value;
+  const pri = document.getElementById('f-pri')?.value || '';
+  const src = document.getElementById('f-src')?.value || '';
   const d1 = document.getElementById('f-d1').value;
   const d2 = document.getElementById('f-d2').value;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const todayStr = today.toISOString().split('T')[0];
+  const weekEnd = new Date(today); weekEnd.setDate(today.getDate()+7);
+  const weekEndStr = weekEnd.toISOString().split('T')[0];
   filtered = tasks.filter(task => {
-    const m = !q || (task.title_en||'').toLowerCase().includes(q) || (task.title_th||'').toLowerCase().includes(q)
-      || (task.body_en||'').toLowerCase().includes(q) || (task.body_th||'').toLowerCase().includes(q);
-    const sm = !st || task.status===st;
-    const cm = !cat || task.category===cat;
+    if (q && !(task.title_en||'').toLowerCase().includes(q) && !(task.title_th||'').toLowerCase().includes(q)
+      && !(task.body_en||'').toLowerCase().includes(q) && !(task.body_th||'').toLowerCase().includes(q)) return false;
+    if (st && task.status !== st) return false;
+    if (cat && task.category !== cat) return false;
+    if (pri && (task.priority||'').toLowerCase() !== pri) return false;
+    if (src === 'roai' && !task.source_id) return false;
+    if (src === 'manual' && task.source_id) return false;
     const td = task.task_date||(task.created_at||'').split('T')[0];
-    const dm = (!d1||td>=d1)&&(!d2||td<=d2);
-    return m&&sm&&cm&&dm;
+    if (d1 && td < d1) return false;
+    if (d2 && td > d2) return false;
+    if (activeChips.has('overdue') && (!task.deadline || task.deadline >= todayStr || task.status==='Done' || task.status==='Missing')) return false;
+    if (activeChips.has('thisweek') && (!task.deadline || task.deadline < todayStr || task.deadline > weekEndStr)) return false;
+    if (activeChips.has('nodeadline') && task.deadline) return false;
+    return true;
+  });
+  // Sort
+  filtered.sort((a, b) => {
+    let av, bv;
+    if (sortCol==='title') { av=tTitle(a).toLowerCase(); bv=tTitle(b).toLowerCase(); }
+    else if (sortCol==='status') { av=a.status||''; bv=b.status||''; }
+    else if (sortCol==='deadline') { av=a.deadline||'9999'; bv=b.deadline||'9999'; }
+    else if (sortCol==='task_number') { av=a.task_number||0; bv=b.task_number||0; }
+    else if (sortCol==='priority') {
+      const po={high:3,medium:2,low:1}; av=po[(a.priority||'').toLowerCase()]||0; bv=po[(b.priority||'').toLowerCase()]||0;
+    }
+    else { av=a.task_date||(a.created_at||'').split('T')[0]; bv=b.task_date||(b.created_at||'').split('T')[0]; }
+    if (av < bv) return sortDir;
+    if (av > bv) return -sortDir;
+    return 0;
   });
   page = 1;
   renderTable();
 }
 
 function clearF() {
-  ['f-q','f-status','f-cat','f-d1','f-d2'].forEach(id => { document.getElementById(id).value = ''; });
+  ['f-q','f-status','f-cat','f-pri','f-src','f-d1','f-d2'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+  activeChips.clear();
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
   applyFilters();
 }
 
@@ -612,19 +723,28 @@ function renderTable() {
     document.getElementById('tbl-wrap').innerHTML = `<div class="empty"><div class="empty-icon">🔍</div><p>${_('no_tasks')}</p></div>`;
     return;
   }
+  const today = new Date().toISOString().split('T')[0];
   const rows = slice.map(task => {
     const main = esc(tTitle(task));
     const alt = lang==='en' ? task.title_th : task.title_en;
     const td = task.task_date||(task.created_at||'').split('T')[0];
-    return `<tr onclick="openDetail('${task.id}')" onmouseenter="showHC(event,'${task.id}')" onmouseleave="hideHC()">
+    const isOv = task.deadline && task.deadline < today && task.status!=='Done' && task.status!=='Missing';
+    return `<tr onclick="openDetail('${task.id}')" onmouseenter="showHC(event,'${task.id}')" onmouseleave="hideHC()"${isOv?' class="ov-row"':''}>
+      <td class="task-num">#${task.task_number||'—'}</td>
       <td><span class="title-main">${main}</span>${alt?`<span class="title-alt">${esc(alt)}</span>`:''}</td>
       <td>${sBadge(task.status)}</td>
       <td>${task.category?`<span style="font-size:11.5px;background:var(--bg);padding:2px 8px;border-radius:4px;border:1px solid var(--border)">${esc(task.category)}</span>`:'—'}</td>
       <td>${pBadge(task.priority)}</td>
-      <td style="font-size:12px;color:var(--muted)">${fDate(task.deadline)}</td>
+      <td>${dlBadge(task)}</td>
       <td style="font-size:12px;color:var(--muted)">${fDate(td)}</td>
     </tr>`;
   }).join('');
+
+  function thSort(col, label) {
+    const active = sortCol===col;
+    const arr = active ? (sortDir===-1 ? ' ▼' : ' ▲') : ' ⇅';
+    return `<th class="th-sort${active?' active':''}" onclick="sortBy('${col}')">${label}<span style="opacity:.5;font-size:10px">${arr}</span></th>`;
+  }
 
   const pgBtns = (() => {
     let b = `<button class="pager-btn" onclick="chPg(${page-1})" ${page===1?'disabled':''}>${_('prev')}</button>`;
@@ -637,8 +757,13 @@ function renderTable() {
   document.getElementById('tbl-wrap').innerHTML = `
     <table class="task-table">
       <thead><tr>
-        <th>${_('title_col')}</th><th>Status</th><th>${_('f_category')}</th>
-        <th>${_('f_priority')}</th><th>${_('f_deadline')}</th><th>${_('date_col')}</th>
+        ${thSort('task_number','#')}
+        ${thSort('title',_('title_col'))}
+        ${thSort('status','Status')}
+        <th>${_('f_category')}</th>
+        ${thSort('priority',_('f_priority'))}
+        ${thSort('deadline',_('f_deadline'))}
+        ${thSort('task_date',_('date_col'))}
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>
@@ -690,20 +815,38 @@ function renderUrls(text) {
 async function openDetail(id) {
   const task = tasks.find(d => d.id===id);
   if (!task) return;
-  document.getElementById('dp-title').textContent = tTitle(task);
+  currentDetailId = id;
+  document.getElementById('dp-title').textContent = `#${task.task_number||'?'} · ${tTitle(task)}`;
   const alt = lang==='en' ? task.title_th : task.title_en;
   document.getElementById('dp-alt').textContent = alt||'';
   document.getElementById('dp-tags').innerHTML =
     sBadge(task.status)+(task.priority?' '+pBadge(task.priority):'')+
     (task.source_id?` <span class="src-badge">ROAI</span>`:'');
   document.getElementById('dp-edit').onclick = () => { closeDetail(); openModal(task); };
+  // Quick status select
+  const qsel = document.getElementById('dp-status');
+  qsel.innerHTML = ['Done','In Progress','Not Started','Ongoing','Missing'].map(s=>`<option${s===task.status?' selected':''}>${s}</option>`).join('');
 
-  // Load images async
-  const { data: imgs } = await sb.from('task_images').select('id,data').eq('task_id', task.id);
+  // Load images and links in parallel
+  const [imgRes, linkRes] = await Promise.all([
+    sb.from('task_images').select('id,data').eq('task_id', task.id),
+    sb.from('task_links').select('linked_task_id').eq('task_id', task.id)
+  ]);
+  const imgs = imgRes.data;
   const imgHtml = imgs?.length
     ? `<div class="d-sec"><div class="d-sec-title">Images</div><div class="img-grid">
         ${imgs.map(img=>`<div class="img-thumb"><img src="${img.data}" onclick="openLB('${img.data}')"></div>`).join('')}
        </div></div>` : '';
+
+  let linksHtml = '';
+  if (linkRes.data?.length) {
+    const linkedIds = linkRes.data.map(l => l.linked_task_id);
+    const linked = tasks.filter(t => linkedIds.includes(t.id));
+    if (linked.length) linksHtml = `<div class="d-sec"><div class="d-sec-title">Related Tasks</div>
+      <div class="linked-tags">${linked.map(t=>
+        `<span class="linked-chip" onclick="closeDetail();setTimeout(()=>openDetail('${t.id}'),50)">#${t.task_number} ${esc(tTitle(t))}</span>`
+      ).join('')}</div></div>`;
+  }
 
   const body = tBody(task);
   const bodyAlt = lang==='en' ? task.body_th : task.body_en;
@@ -711,11 +854,12 @@ async function openDetail(id) {
     ${body?`<div class="d-sec"><div class="d-sec-title">${_('dp_desc')}</div><div class="d-text">${esc(body).replace(/\n/g,'<br>')}</div></div>`:''}
     ${bodyAlt?`<div class="d-sec"><div class="d-sec-title">${_('dp_desc')} (${lang==='en'?'TH':'EN'})</div><div class="d-text" style="color:var(--muted)">${esc(bodyAlt).replace(/\n/g,'<br>')}</div></div>`:''}
     ${imgHtml}
+    ${linksHtml}
     <div class="d-sec"><div class="d-sec-title">${_('dp_details')}</div><div class="d-grid">
       <div class="d-field"><label>${_('f_category')}</label><p>${task.category||'—'}</p></div>
       <div class="d-field"><label>${_('f_priority')}</label><p>${task.priority||'—'}</p></div>
       <div class="d-field"><label>${_('f_start')}</label><p>${fDate(task.start_date)}</p></div>
-      <div class="d-field"><label>${_('f_deadline')}</label><p>${fDate(task.deadline)}</p></div>
+      <div class="d-field"><label>${_('f_deadline')}</label><p>${dlBadge(task)} ${task.deadline?fDate(task.deadline):''}</p></div>
       <div class="d-field"><label>${_('dp_created')}</label><p>${fDate(task.created_at)}</p></div>
       <div class="d-field"><label>${_('dp_updated')}</label><p>${fDate(task.updated_at)}</p></div>
     </div></div>
@@ -728,6 +872,7 @@ async function openDetail(id) {
 function closeDetail() {
   document.getElementById('d-overlay').classList.remove('open');
   document.getElementById('d-panel').classList.remove('open');
+  currentDetailId = null;
 }
 
 // ── MODAL ─────────────────────────────────────────────
@@ -757,16 +902,30 @@ async function openModal(task) {
     if (imgs) pendingImages = imgs.map(img => ({ data: img.data, id: img.id }));
   }
   renderImgGrid();
+  // Load task links
+  pendingLinks = [];
+  if (task?.id) {
+    const { data: lnks } = await sb.from('task_links').select('linked_task_id').eq('task_id', task.id);
+    if (lnks) lnks.forEach(l => {
+      const t = tasks.find(t => t.id===l.linked_task_id);
+      if (t) pendingLinks.push({ id:t.id, task_number:t.task_number, title:tTitle(t) });
+    });
+  }
+  renderPendingLinks();
   document.getElementById('m-overlay').classList.add('open');
 }
-function closeModal() { document.getElementById('m-overlay').classList.remove('open'); editId=null; pendingImages=[]; }
+function closeModal() {
+  document.getElementById('m-overlay').classList.remove('open');
+  editId=null; pendingImages=[]; pendingLinks=[];
+  const lr=document.getElementById('link-results'); if(lr) lr.classList.remove('show');
+}
 
 async function saveTask() {
   const ten = document.getElementById('m-ten').value.trim();
   const tth = document.getElementById('m-tth').value.trim();
   if (!ten && !tth) { alert('Please enter a task title.'); return; }
   const payload = {
-    title_en: ten||null, title_th: tth||null,
+    title_en: ten||'', title_th: tth||'',
     status: document.getElementById('m-status').value,
     priority: document.getElementById('m-pri').value,
     category: document.getElementById('m-cat').value.trim()||null,
@@ -796,6 +955,14 @@ async function saveTask() {
       await sb.from('task_images').insert({ task_id: taskId, data: img.data });
     }
   }
+  // Save task links
+  if (taskId) {
+    await sb.from('task_links').delete().eq('task_id', taskId);
+    for (const lnk of pendingLinks) {
+      await sb.from('task_links').insert({ task_id: taskId, linked_task_id: lnk.id });
+    }
+  }
+  cachedTasks = null;
   toast(_('saved')); closeModal();
   if (view==='dashboard') loadDash();
   else if (view==='tasks') loadTasks();
@@ -805,6 +972,7 @@ async function delTask() {
   if (!editId || !confirm(_('confirm_del'))) return;
   const { error:err } = await sb.from('tasks').delete().eq('id',editId);
   if (err) { alert('Error: '+err.message); return; }
+  cachedTasks = null;
   toast(_('deleted')); closeModal();
   tasks = tasks.filter(d => d.id!==editId);
   if (view==='dashboard') loadDash();
@@ -846,9 +1014,13 @@ async function loadReport(type) {
     const sun = new Date(mon); sun.setDate(mon.getDate()+6);
     const ms = mon.toISOString().split('T')[0], ss = sun.toISOString().split('T')[0];
     const wt = data.filter(d=>{ const td=d.task_date||(d.created_at||'').split('T')[0]; return td>=ms&&td<=ss; });
+    const wtxt = `**Week ${fDate(ms)} – ${fDate(ss)}**\n${wt.map(d=>`• [${d.status}] ${tTitle(d)}`).join('\n')||'—'}`;
     html = `<div class="r-block"><div class="r-block-head"><span>📅 ${fDate(ms)} — ${fDate(ss)}</span>
       <div style="display:flex;gap:8px;align-items:center">${sBadge('Done')} ${wt.filter(d=>d.status==='Done').length} &nbsp; ${sBadge('In Progress')} ${wt.filter(d=>d.status==='In Progress'||d.status==='Ongoing').length}</div>
-      </div></div>${rBlock('📋 '+_('r_weekly'),wt)}`;
+      </div></div>${rBlock('📋 '+_('r_weekly'),wt)}
+      <div class="r-block"><div class="r-block-head">${_('r_copy_w')}</div>
+        <div class="copy-wrap"><pre class="copy-pre" id="copy-txt">${esc(wtxt)}</pre>
+          <button class="copy-btn-abs" onclick="copyReport()">📋 Copy</button></div></div>`;
   } else if (type==='monthly') {
     const months = _('months'); const yr = today.getFullYear();
     for (let m=today.getMonth(); m>=0; m--) {
@@ -935,6 +1107,106 @@ function openLB(src) {
 function closeLB() {
   document.getElementById('lightbox').classList.remove('open');
   document.getElementById('lb-img').src = '';
+}
+
+// ── DEADLINE HELPERS ──────────────────────────────────
+function daysUntil(d) {
+  if (!d) return null;
+  const t = new Date(); t.setHours(0,0,0,0);
+  const dl = new Date(d); dl.setHours(0,0,0,0);
+  return Math.round((dl - t) / 86400000);
+}
+function dlBadge(task) {
+  if (!task.deadline) return '<span style="font-size:11px;color:var(--muted)">—</span>';
+  if (task.status==='Done'||task.status==='Missing') return `<span style="font-size:12px;color:var(--muted)">${fDate(task.deadline)}</span>`;
+  const d = daysUntil(task.deadline);
+  if (d < 0) return `<span class="dl dl-over">${Math.abs(d)}d over</span>`;
+  if (d === 0) return `<span class="dl dl-today">TODAY</span>`;
+  if (d <= 2) return `<span class="dl dl-urgent">${d}d left</span>`;
+  if (d <= 7) return `<span class="dl dl-soon">${d}d left</span>`;
+  return `<span class="dl dl-ok">${d}d left</span>`;
+}
+
+// ── FILTER HELPERS ────────────────────────────────────
+function toggleChip(name) {
+  if (activeChips.has(name)) activeChips.delete(name); else activeChips.add(name);
+  document.getElementById('chip-'+name).classList.toggle('active', activeChips.has(name));
+  applyFilters();
+}
+function sortBy(col) {
+  if (sortCol===col) sortDir = -sortDir;
+  else { sortCol=col; sortDir = col==='deadline' ? 1 : -1; }
+  applyFilters();
+}
+
+// ── EXPORT CSV ────────────────────────────────────────
+function exportCSV() {
+  const cols = ['task_number','title_en','title_th','status','priority','category','task_date','deadline','source_id'];
+  const header = cols.join(',');
+  const rows = filtered.map(t => cols.map(c => {
+    const v = (t[c]===null||t[c]===undefined?'':String(t[c])).replace(/"/g,'""');
+    return v.includes(',')||v.includes('\n')||v.includes('"') ? `"${v}"` : v;
+  }).join(','));
+  const csv = [header,...rows].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
+  a.download = `chronicle-${new Date().toISOString().split('T')[0]}.csv`;
+  a.click(); URL.revokeObjectURL(a.href);
+}
+
+// ── QUICK STATUS ──────────────────────────────────────
+async function quickStatus() {
+  if (!currentDetailId) return;
+  const newSt = document.getElementById('dp-status').value;
+  const { error } = await sb.from('tasks').update({ status:newSt, updated_at:new Date().toISOString() }).eq('id', currentDetailId);
+  if (error) { alert('Error: '+error.message); return; }
+  if (cachedTasks) { const t=cachedTasks.find(t=>t.id===currentDetailId); if(t) t.status=newSt; }
+  tasks = cachedTasks||tasks;
+  const task = tasks.find(t=>t.id===currentDetailId);
+  document.getElementById('dp-tags').innerHTML =
+    sBadge(newSt)+(task?.priority?' '+pBadge(task.priority):'')+
+    (task?.source_id?` <span class="src-badge">ROAI</span>`:'');
+  toast(_('saved'));
+  if (view==='tasks') renderTable();
+  else if (view==='dashboard') loadDash();
+}
+
+// ── TASK LINKS ────────────────────────────────────────
+function searchLinks() {
+  const q = document.getElementById('link-q').value.toLowerCase().trim();
+  const res = document.getElementById('link-results');
+  if (!q) { res.classList.remove('show'); return; }
+  const matches = tasks.filter(t =>
+    t.id !== editId && !pendingLinks.find(l=>l.id===t.id) &&
+    (('#'+t.task_number).includes(q) || tTitle(t).toLowerCase().includes(q))
+  ).slice(0,8);
+  if (!matches.length) { res.classList.remove('show'); return; }
+  res.innerHTML = matches.map(t =>
+    `<div class="link-opt" onclick="addLink('${t.id}')">
+      <span class="task-num">#${t.task_number}</span>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(tTitle(t))}</span>
+      ${sBadge(t.status)}
+    </div>`).join('');
+  res.classList.add('show');
+}
+function addLink(id) {
+  const t = tasks.find(t=>t.id===id);
+  if (!t || pendingLinks.find(l=>l.id===id)) return;
+  pendingLinks.push({ id, task_number:t.task_number, title:tTitle(t) });
+  document.getElementById('link-q').value = '';
+  document.getElementById('link-results').classList.remove('show');
+  renderPendingLinks();
+}
+function removeLink(id) {
+  pendingLinks = pendingLinks.filter(l=>l.id!==id);
+  renderPendingLinks();
+}
+function renderPendingLinks() {
+  const el = document.getElementById('linked-tags');
+  if (!el) return;
+  el.innerHTML = pendingLinks.map(l =>
+    `<span class="linked-chip">#${l.task_number} ${esc(l.title)}<button onclick="removeLink('${l.id}')">✕</button></span>`
+  ).join('');
 }
 
 // ── INIT ──────────────────────────────────────────────
