@@ -259,8 +259,8 @@
   <div class="page active" id="page-dashboard">
     <div class="stats-grid">
       <div class="stat-card total"><div class="stat-label">งานทั้งหมด</div><div class="stat-value" id="s-total">0</div><div class="stat-sub">ในระบบ</div></div>
-      <div class="stat-card done"><div class="stat-label">เสร็จแล้ว</div><div class="stat-value" id="s-done">0</div><div class="stat-sub" id="s-done-pct">0%</div></div>
-      <div class="stat-card doing"><div class="stat-label">กำลังดำเนินการ</div><div class="stat-value" id="s-doing">0</div><div class="stat-sub">งาน</div></div>
+      <div class="stat-card done"><div class="stat-label">Done</div><div class="stat-value" id="s-done">0</div><div class="stat-sub" id="s-done-pct">0%</div></div>
+      <div class="stat-card doing"><div class="stat-label">In Progress</div><div class="stat-value" id="s-doing">0</div><div class="stat-sub">tasks</div></div>
       <div class="stat-card overdue"><div class="stat-label">เลยกำหนด</div><div class="stat-value" id="s-overdue">0</div><div class="stat-sub">งาน</div></div>
     </div>
     <div class="dash-grid">
@@ -292,11 +292,11 @@
         <input class="filter-search" id="f-search" placeholder="ค้นหาหัวข้องาน, รายละเอียด..." oninput="applyFilters()">
         <select class="filter-select" id="f-status" onchange="applyFilters()">
           <option value="">เลือกสถานะ</option>
-          <option>เสร็จแล้ว</option>
-          <option>กำลังดำเนินการ</option>
-          <option>ยังไม่ได้เริ่ม</option>
-          <option>รอการอนุมัติ</option>
-          <option>ถูกยกเลิก</option>
+          <option>Done</option>
+          <option>In Progress</option>
+          <option>Not Started</option>
+          <option>Ongoing</option>
+          <option>Missing</option>
         </select>
         <select class="filter-select" id="f-category" onchange="applyFilters()">
           <option value="">เลือกประเภท</option>
@@ -384,11 +384,11 @@
         <div class="form-group">
           <label>สถานะ</label>
           <select class="form-select" id="f-status-form">
-            <option>ยังไม่ได้เริ่ม</option>
-            <option>กำลังดำเนินการ</option>
-            <option>เสร็จแล้ว</option>
-            <option>รอการอนุมัติ</option>
-            <option>ถูกยกเลิก</option>
+            <option>Not Started</option>
+            <option>In Progress</option>
+            <option>Done</option>
+            <option>Ongoing</option>
+            <option>Missing</option>
           </select>
         </div>
         <!-- dates -->
@@ -490,12 +490,12 @@ function toast(msg, dur=2500) {
 
 // ---- STATUS BADGE ----
 function statusBadge(s) {
-  const map = { 'เสร็จแล้ว':'done', 'กำลังดำเนินการ':'doing', 'ยังไม่ได้เริ่ม':'todo', 'รอการอนุมัติ':'pending', 'ถูกยกเลิก':'cancelled' };
+  const map = { 'Done':'done', 'In Progress':'doing', 'Not Started':'todo', 'Ongoing':'pending', 'Missing':'cancelled' };
   return `<span class="badge ${map[s]||'todo'}">${s}</span>`;
 }
 
 function statusDotClass(s) {
-  const map = { 'เสร็จแล้ว':'green', 'กำลังดำเนินการ':'orange', 'ยังไม่ได้เริ่ม':'gray', 'รอการอนุมัติ':'blue', 'ถูกยกเลิก':'red' };
+  const map = { 'Done':'green', 'In Progress':'orange', 'Not Started':'gray', 'Ongoing':'blue', 'Missing':'red' };
   return map[s] || 'gray';
 }
 
@@ -512,9 +512,9 @@ async function loadDashboard() {
   allTasks = data;
 
   const today = new Date().toISOString().split('T')[0];
-  const done = data.filter(t => t.status === 'เสร็จแล้ว').length;
-  const doing = data.filter(t => t.status === 'กำลังดำเนินการ').length;
-  const overdue = data.filter(t => t.deadline && t.deadline < today && t.status !== 'เสร็จแล้ว' && t.status !== 'ถูกยกเลิก').length;
+  const done = data.filter(t => t.status === 'Done').length;
+  const doing = data.filter(t => t.status === 'In Progress' || t.status === 'Ongoing').length;
+  const overdue = data.filter(t => t.deadline && t.deadline < today && t.status !== 'Done' && t.status !== 'Missing').length;
 
   document.getElementById('s-total').textContent = data.length;
   document.getElementById('s-done').textContent = done;
@@ -523,8 +523,8 @@ async function loadDashboard() {
   document.getElementById('s-overdue').textContent = overdue;
 
   // Status dots
-  const statuses = ['เสร็จแล้ว','กำลังดำเนินการ','ยังไม่ได้เริ่ม','รอการอนุมัติ','ถูกยกเลิก'];
-  const labels = ['เสร็จแล้ว','ดำเนินการ','ยังไม่เริ่ม','รออนุมัติ','ยกเลิก'];
+  const statuses = ['Done','In Progress','Not Started','Ongoing','Missing'];
+  const labels = ['Done','In Progress','Not Started','Ongoing','Missing'];
   const dotsEl = document.getElementById('status-dots');
   dotsEl.innerHTML = statuses.map((s,i) => {
     const cnt = data.filter(t => t.status === s).length;
@@ -783,7 +783,7 @@ function openTaskModal(task=null) {
   document.getElementById('f-title-th').value = task?.title_th || '';
   document.getElementById('f-title-en').value = task?.title_en || '';
   document.getElementById('f-category').value = task?.category || '';
-  document.getElementById('f-status-form').value = task?.status || 'ยังไม่ได้เริ่ม';
+  document.getElementById('f-status-form').value = task?.status || 'Not Started';
   document.getElementById('f-start').value = task?.start_date || '';
   document.getElementById('f-deadline').value = task?.deadline || '';
   document.getElementById('f-body-th').value = task?.body_th || '';
@@ -861,12 +861,12 @@ async function loadReport(type) {
     const ydayStr = yday.toISOString().split('T')[0];
     const todayTasks = data.filter(t => (t.task_date||t.created_at?.split('T')[0]) === todayStr);
     const ydayTasks = data.filter(t => (t.task_date||t.created_at?.split('T')[0]) === ydayStr);
-    const pending = data.filter(t => t.status === 'กำลังดำเนินการ' || t.status === 'ยังไม่ได้เริ่ม');
+    const pending = data.filter(t => t.status === 'In Progress' || t.status === 'Ongoing' || t.status === 'Not Started');
 
     html = `
       ${reportBlock('✅ วันนี้ทำ', todayTasks)}
       ${reportBlock('⬅️ เมื่อวานทำ', ydayTasks)}
-      ${reportBlock('⏳ งานค้าง / กำลังดำเนินการ', pending)}
+      ${reportBlock('⏳ Pending / In Progress', pending)}
       <div class="report-block">
         <h3>📋 Daily Report Format (Copy)</h3>
         <pre style="font-size:13px;white-space:pre-wrap;color:var(--gray);line-height:1.8">**Yesterday:**
@@ -885,8 +885,8 @@ ${pending.map(t=>`• ${lang==='en'&&t.title_en?t.title_en:t.title_th}`).join('\
     const weekTasks = data.filter(t => { const d = t.task_date||t.created_at?.split('T')[0]; return d >= mon.toISOString().split('T')[0] && d <= sun.toISOString().split('T')[0]; });
     html = `<div class="report-block"><h3>📅 ${fmtDate(mon.toISOString().split('T')[0])} — ${fmtDate(sun.toISOString().split('T')[0])}</h3>
       <div style="display:flex;gap:16px;margin-bottom:16px">
-        <span class="badge done">เสร็จ ${weekTasks.filter(t=>t.status==='เสร็จแล้ว').length}</span>
-        <span class="badge doing">ดำเนินการ ${weekTasks.filter(t=>t.status==='กำลังดำเนินการ').length}</span>
+        <span class="badge done">Done ${weekTasks.filter(t=>t.status==='Done').length}</span>
+        <span class="badge doing">In Progress ${weekTasks.filter(t=>t.status==='In Progress'||t.status==='Ongoing').length}</span>
         <span class="badge todo">รวม ${weekTasks.length}</span>
       </div></div>
       ${reportBlock('งานสัปดาห์นี้', weekTasks)}`;
