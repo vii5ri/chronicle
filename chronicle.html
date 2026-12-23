@@ -6,6 +6,7 @@
 <title>Chronicle</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script src="https://cdn.jsdelivr.net/npm/blueimp-md5/js/md5.min.js"></script>
 <style>
 :root {
   --bg:#F8FAFC; --surface:#FFFFFF; --border:#E2E8F0;
@@ -248,6 +249,56 @@ hr.div{border:none;border-top:1px solid var(--border);margin:16px 0}
 .linked-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;background:var(--primary-light);color:var(--primary);border-radius:5px;font-size:12px;font-weight:500;border:1px solid rgba(99,102,241,.2)}
 .linked-chip button{background:none;border:none;cursor:pointer;color:inherit;font-size:12px;padding:0 2px;line-height:1;opacity:.7}
 .linked-chip button:hover{opacity:1}
+/* ── JOURNAL LAYOUT ── */
+.jrnl-grp{margin-bottom:16px}
+.jrnl-dhead{display:flex;align-items:center;gap:10px;margin-bottom:7px;padding:0 2px}
+.jrnl-dlbl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;white-space:nowrap}
+.jrnl-dlbl.today{color:var(--primary)}
+.jrnl-dline{flex:1;height:1px;background:var(--border)}
+.jrnl-dcnt{font-size:11px;color:var(--muted);white-space:nowrap}
+.jrnl-today-box{background:linear-gradient(135deg,#EEF2FF,#F5F3FF);border:1.5px solid rgba(99,102,241,.2);border-radius:12px;padding:12px 14px;margin-bottom:16px}
+.jrnl-row{display:flex;align-items:center;gap:9px;padding:9px 13px;background:var(--surface);border-radius:8px;margin-bottom:4px;cursor:pointer;border:1px solid var(--border);transition:border-color .1s,background .1s}
+.jrnl-row:hover{border-color:rgba(99,102,241,.3);background:#FAFAFF}
+.jrnl-row.ov{background:rgba(239,68,68,.03)}
+.sdot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.sdot.done{background:#22C55E}.sdot.doing{background:#F59E0B}.sdot.todo{background:#CBD5E1}.sdot.ongoing{background:#3B82F6}.sdot.missing{background:#EF4444}
+.jrnl-num{font-size:11px;color:var(--muted);font-weight:600;min-width:34px;flex-shrink:0}
+.jrnl-title{flex:1;font-size:13.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jrnl-title.done-txt{text-decoration:line-through;color:var(--muted);opacity:.7}
+.jrnl-cat{font-size:11px;color:var(--muted);background:var(--bg);padding:2px 8px;border-radius:4px;white-space:nowrap;border:1px solid var(--border);flex-shrink:0}
+/* ── QUICK ADD ── */
+.qa-wrap{margin-bottom:12px}
+.qa-input{width:100%;padding:10px 16px;border:2px dashed var(--primary);border-radius:9px;font-size:13.5px;outline:none;font-family:inherit;background:var(--primary-light);color:var(--primary);box-sizing:border-box;transition:all .15s}
+.qa-input::placeholder{color:rgba(99,102,241,.55)}
+.qa-input:focus{background:var(--surface);border-style:solid;border-color:var(--primary);color:var(--text)}
+/* ── VAULT ── */
+.vault-toolbar{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.vault-list{display:flex;flex-direction:column;gap:8px}
+.vault-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;cursor:pointer;transition:all .12s}
+.vault-card:hover{border-color:rgba(99,102,241,.3);box-shadow:0 2px 8px rgba(99,102,241,.08)}
+.vault-card-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:7px}
+.vault-cat-badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px;white-space:nowrap;flex-shrink:0}
+.vc-kpi{background:#EEF2FF;color:#4338CA}.vc-budget{background:#D1FAE5;color:#065F46}
+.vc-campaign{background:#FEF3C7;color:#92400E}.vc-note{background:#F3E8FF;color:#6B21A8}
+.vault-card-title{font-size:14px;font-weight:600;flex:1;line-height:1.3}
+.vault-card-date{font-size:11px;color:var(--muted);flex-shrink:0;margin-top:2px}
+.vault-card-meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:5px}
+.vault-meta-tag{font-size:11px;color:var(--muted)}
+.vault-card-body{font-size:12.5px;color:var(--muted);line-height:1.6;max-height:44px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.vault-status{display:inline-flex;align-items:center;font-size:11px;font-weight:600;padding:2px 8px;border-radius:20px}
+.vault-status.pending{background:#FEF3C7;color:#92400E}.vault-status.done{background:#D1FAE5;color:#065F46}
+.vault-path{font-size:11px;color:var(--primary);background:var(--primary-light);padding:3px 9px;border-radius:5px;display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(99,102,241,.15);word-break:break-all}
+.vd-overlay{position:fixed;inset:0;background:rgba(0,0,0,.28);z-index:200;display:none}
+.vd-overlay.open{display:block}
+.vd-panel{position:fixed;top:0;right:0;bottom:0;width:520px;background:var(--surface);z-index:201;display:flex;flex-direction:column;box-shadow:-4px 0 20px rgba(0,0,0,.1);transform:translateX(100%);transition:transform .22s ease}
+.vd-panel.open{transform:translateX(0)}
+
+/* ── ROAI SYNC ── */
+.sync-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px;box-shadow:var(--shadow);margin-top:14px}
+.sync-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sync-log{margin-top:12px;max-height:170px;overflow-y:auto;font-size:11.5px;font-family:'Courier New',monospace;background:#1E293B;color:#CBD5E1;border-radius:6px;padding:10px 12px;line-height:1.8}
+.sync-log .ok{color:#34D399}.sync-log .err{color:#F87171}.sync-log .inf{color:#94A3B8}
+.sync-status-txt{font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -259,6 +310,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:16px 0}
     <li class="nav-item"><button class="nav-link" onclick="go('tasks')"><span class="nav-icon">📋</span><span data-i18n="nav_tasks">Tasks</span></button></li>
     <li class="nav-item"><button class="nav-link" onclick="openModal(null)"><span class="nav-icon">➕</span><span data-i18n="nav_add">Add Task</span></button></li>
     <li class="nav-item"><button class="nav-link" onclick="go('reports')"><span class="nav-icon">📈</span><span data-i18n="nav_reports">Reports</span></button></li>
+    <li class="nav-item"><button class="nav-link" onclick="go('vault')"><span class="nav-icon">🗄️</span><span>Vault</span></button></li>
   </ul>
   <div class="sidebar-foot">
     <div class="lang-wrap">
@@ -288,6 +340,21 @@ hr.div{border:none;border-top:1px solid var(--border);margin:16px 0}
         <div class="card"><div class="card-title" data-i18n="d_dist">Status Distribution</div><div class="dots-row" id="dots"></div></div>
       </div>
       <div class="card"><div class="card-title" data-i18n="d_recent">Recent Tasks</div><div id="recent"></div></div>
+      <!-- SYNC ROAI -->
+      <div class="sync-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+          <div class="card-title" style="margin-bottom:0">🔄 Sync จาก ROAI Daily Log</div>
+          <span class="sync-status-txt" id="sync-status"></span>
+        </div>
+        <div class="sync-row">
+          <button class="btn btn-ghost btn-sm" onclick="pickRoaiFolder()" title="เลือก folder D:\Claude Cowork\ROAI\data\daily-log">📁 Set Folder</button>
+          <button class="btn btn-primary btn-sm" onclick="syncRoaiToday()">⚡ Sync วันนี้</button>
+          <input type="date" id="sync-date" class="f-sel" style="width:140px;font-size:12px">
+          <button class="btn btn-ghost btn-sm" onclick="syncRoaiDate()">Sync วันที่เลือก</button>
+          <button class="btn btn-ghost btn-sm" onclick="syncRoaiAll()">Sync ทั้งหมด</button>
+        </div>
+        <div class="sync-log" id="sync-log" style="display:none"></div>
+      </div>
     </div>
 
     <!-- TASKS -->
@@ -319,7 +386,29 @@ hr.div{border:none;border-top:1px solid var(--border);margin:16px 0}
           <span class="chip" id="chip-nodeadline" onclick="toggleChip('nodeadline')">— No deadline</span>
         </div>
       </div>
+      <div class="qa-wrap"><input class="qa-input" id="qa-input" placeholder="＋ พิมพ์ชื่องานแล้วกด Enter เพิ่มทันที…" onkeydown="quickAdd(event)"></div>
       <div id="tbl-wrap"></div>
+    </div>
+
+    <!-- VAULT -->
+    <div class="page" id="page-vault">
+      <div class="vault-toolbar">
+        <input class="f-search" id="v-q" oninput="filterVault()" placeholder="Search vault...">
+        <select class="f-sel" id="v-cat" onchange="filterVault()">
+          <option value="">All Categories</option>
+          <option value="weekly_kpi">📊 Weekly KPI</option>
+          <option value="budget">💰 Budget</option>
+          <option value="campaign_export">📂 Campaign Export</option>
+          <option value="note">📝 Note</option>
+        </select>
+        <select class="f-sel" id="v-status" onchange="filterVault()">
+          <option value="">All Status</option>
+          <option value="pending">● Pending</option>
+          <option value="done">✅ Done</option>
+        </select>
+        <button class="btn btn-primary" onclick="openVaultModal(null)">＋ Add Record</button>
+      </div>
+      <div id="vault-list"></div>
     </div>
 
     <!-- REPORTS -->
@@ -411,6 +500,89 @@ hr.div{border:none;border-top:1px solid var(--border);margin:16px 0}
       <button class="btn btn-primary" onclick="saveTask()" data-i18n="btn_save">Save</button>
     </div>
   </div>
+</div>
+
+<!-- Vault Modal -->
+<div class="m-overlay" id="vm-overlay">
+  <div class="modal">
+    <div class="m-head">
+      <h3 id="vm-title">Add Vault Record</h3>
+      <button class="m-close" onclick="closeVaultModal()">✕</button>
+    </div>
+    <div class="m-body">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Date</label><input class="form-input" id="vm-date" type="date"></div>
+        <div class="form-group"><label class="form-label">Category</label>
+          <select class="form-sel" id="vm-cat" onchange="toggleVaultFields()">
+            <option value="weekly_kpi">📊 Weekly KPI</option>
+            <option value="budget">💰 Budget</option>
+            <option value="campaign_export">📂 Campaign Export</option>
+            <option value="note">📝 Note</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group"><label class="form-label">Title</label><input class="form-input" id="vm-title-inp" type="text" placeholder="e.g. PMKT Weekly Dec 14–20"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Source Type</label>
+          <select class="form-sel" id="vm-src-type">
+            <option value="">—</option><option value="slack">Slack</option><option value="line">Line</option>
+            <option value="email">Email</option><option value="google_ads">Google Ads</option>
+            <option value="facebook_ads">Facebook Ads</option><option value="screenshot">Screenshot</option><option value="manual">Manual</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">Channel / Group</label><input class="form-input" id="vm-channel" type="text" placeholder="e.g. PMKT Team"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">From (Person)</label><input class="form-input" id="vm-person" type="text" placeholder="e.g. Marco"></div>
+        <div class="form-group"><label class="form-label">Platform</label><input class="form-input" id="vm-platform" type="text" placeholder="e.g. Slack, Google Ads"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Content / Notes</label><textarea class="form-ta" id="vm-body" style="min-height:100px" placeholder="Paste text content here…"></textarea></div>
+      <div id="vm-note-fields" style="display:none">
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Contact / People</label><input class="form-input" id="vm-people" type="text" placeholder="e.g. Sidak, Marco"></div>
+          <div class="form-group"><label class="form-label">Status</label>
+            <select class="form-sel" id="vm-status"><option value="pending">● Pending</option><option value="done">✅ Done</option></select>
+          </div>
+        </div>
+      </div>
+      <div class="form-group" id="vm-img-wrap">
+        <label class="form-label">Image (optional)</label>
+        <div class="paste-area" id="vm-paste-area" onclick="document.getElementById('vm-img-file').click()">📋 Paste image (Ctrl+V) or click to upload</div>
+        <input type="file" id="vm-img-file" accept="image/*" style="display:none" onchange="handleVaultImg(this.files[0]);this.value=''">
+        <div id="vm-img-preview" style="margin-top:8px"></div>
+      </div>
+      <div class="form-group" id="vm-file-wrap" style="display:none">
+        <label class="form-label">Select File (Excel / CSV)</label>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" onclick="pickVaultFile()">📁 Choose File</button>
+          <input type="file" id="vm-fallback-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleVaultFileFallback(this.files[0])">
+          <span id="vm-filepath" style="font-size:12px;color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">No file selected</span>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:5px">ไฟล์จะถูก copy ไปที่ vault folder และเก็บ path ไว้ใน database</div>
+      </div>
+    </div>
+    <div class="m-foot">
+      <button class="btn btn-danger btn-sm" id="vm-del" style="display:none;margin-right:auto" onclick="delVaultRecord()">Delete</button>
+      <button class="btn btn-ghost" onclick="closeVaultModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveVaultRecord()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Vault Detail Panel -->
+<div class="vd-overlay" id="vd-overlay" onclick="closeVaultDetail()"></div>
+<div class="vd-panel" id="vd-panel">
+  <div class="d-head">
+    <div class="d-head-info">
+      <div class="d-title" id="vd-title"></div>
+      <div id="vd-tags" style="margin-top:7px;display:flex;align-items:center;flex-wrap:wrap;gap:6px"></div>
+    </div>
+    <div class="d-actions">
+      <button class="btn btn-ghost btn-sm" id="vd-edit">Edit</button>
+      <button class="btn btn-ghost btn-sm" onclick="closeVaultDetail()">✕</button>
+    </div>
+  </div>
+  <div class="d-body" id="vd-body"></div>
 </div>
 
 <!-- Lightbox -->
@@ -523,6 +695,7 @@ let sortCol = 'task_date', sortDir = -1;
 let activeChips = new Set();
 let cachedTasks = null, cacheTime = 0;
 let currentDetailId = null;
+let vaultRecords = [], vaultFiltered = [], vaultPendingImg = null, vaultDirHandle = null, vaultEditId = null;
 
 // ── STATUS ────────────────────────────────────────────
 const S_CSS = { 'Done':'done','In Progress':'doing','Not Started':'todo','Ongoing':'ongoing','Missing':'missing' };
@@ -564,14 +737,17 @@ function go(v) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById('page-'+v).classList.add('active');
   document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
-  const idx = {dashboard:0,tasks:1,reports:3}[v];
+  const idx = {dashboard:0,tasks:1,reports:3,vault:4}[v];
   if (idx !== undefined) document.querySelectorAll('.nav-link')[idx].classList.add('active');
-  document.getElementById('topbar-title').textContent = _('nav_'+v.replace('dashboard','dash'));
+  const titleMap = { dashboard:'Dashboard', tasks:_('nav_tasks'), reports:_('nav_reports'), vault:'Vault' };
+  document.getElementById('topbar-title').textContent = titleMap[v] || v;
   document.getElementById('topbar-act').innerHTML = v==='tasks'
-    ? `<button class="btn btn-primary" onclick="openModal(null)">${_('btn_add')}</button>` : '';
+    ? `<button class="btn btn-primary" onclick="openModal(null)">${_('btn_add')}</button>`
+    : v==='vault' ? `<button class="btn btn-primary" onclick="openVaultModal(null)">＋ Add Record</button>` : '';
   if (v==='dashboard') loadDash();
   else if (v==='tasks') { page=1; loadTasks(); }
   else if (v==='reports') loadReport(curReport);
+  else if (v==='vault') loadVault();
 }
 
 function rerender() {
@@ -714,63 +890,75 @@ function clearF() {
   applyFilters();
 }
 
+async function quickAdd(e) {
+  if (e.key !== 'Enter') return;
+  const inp = document.getElementById('qa-input');
+  const title = inp.value.trim();
+  if (!title) return;
+  inp.value = '';
+  const today = new Date().toISOString().split('T')[0];
+  const { error } = await sb.from('tasks').insert({
+    title_en: title, title_th: title,
+    status: 'Not Started', priority: 'medium', task_date: today
+  });
+  if (!error) { cachedTasks = null; await loadTasks(); toast(_('saved')); }
+}
+
 function renderTable() {
   const total = filtered.length;
-  const totalPg = Math.ceil(total/PER_PAGE)||1;
-  const start = (page-1)*PER_PAGE;
-  const slice = filtered.slice(start, start+PER_PAGE);
   if (!total) {
     document.getElementById('tbl-wrap').innerHTML = `<div class="empty"><div class="empty-icon">🔍</div><p>${_('no_tasks')}</p></div>`;
     return;
   }
   const today = new Date().toISOString().split('T')[0];
-  const rows = slice.map(task => {
-    const main = esc(tTitle(task));
-    const alt = lang==='en' ? task.title_th : task.title_en;
-    const td = task.task_date||(task.created_at||'').split('T')[0];
-    const isOv = task.deadline && task.deadline < today && task.status!=='Done' && task.status!=='Missing';
-    return `<tr onclick="openDetail('${task.id}')" onmouseenter="showHC(event,'${task.id}')" onmouseleave="hideHC()"${isOv?' class="ov-row"':''}>
-      <td class="task-num">#${task.task_number||'—'}</td>
-      <td><span class="title-main">${main}</span>${alt?`<span class="title-alt">${esc(alt)}</span>`:''}</td>
-      <td>${sBadge(task.status)}</td>
-      <td>${task.category?`<span style="font-size:11.5px;background:var(--bg);padding:2px 8px;border-radius:4px;border:1px solid var(--border)">${esc(task.category)}</span>`:'—'}</td>
-      <td>${pBadge(task.priority)}</td>
-      <td>${dlBadge(task)}</td>
-      <td style="font-size:12px;color:var(--muted)">${fDate(td)}</td>
-    </tr>`;
-  }).join('');
+  const dotCls = {'Done':'done','In Progress':'doing','Not Started':'todo','Ongoing':'ongoing','Missing':'missing'};
 
-  function thSort(col, label) {
-    const active = sortCol===col;
-    const arr = active ? (sortDir===-1 ? ' ▼' : ' ▲') : ' ⇅';
-    return `<th class="th-sort${active?' active':''}" onclick="sortBy('${col}')">${label}<span style="opacity:.5;font-size:10px">${arr}</span></th>`;
+  // Group by task_date
+  const groups = {};
+  filtered.forEach(task => {
+    const td = task.task_date||(task.created_at||'').split('T')[0];
+    if (!groups[td]) groups[td] = [];
+    groups[td].push(task);
+  });
+  const sortedDates = Object.keys(groups).sort((a,b)=>b.localeCompare(a));
+
+  function renderRow(task) {
+    const isOv = task.deadline && task.deadline < today && task.status!=='Done' && task.status!=='Missing';
+    const isDone = task.status==='Done';
+    return `<div class="jrnl-row${isOv?' ov':''}" onclick="openDetail('${task.id}')" onmouseenter="showHC(event,'${task.id}')" onmouseleave="hideHC()">
+      <div class="sdot ${dotCls[task.status]||'todo'}"></div>
+      <span class="jrnl-num">#${task.task_number||'?'}</span>
+      <span class="jrnl-title${isDone?' done-txt':''}">${esc(tTitle(task))}</span>
+      ${task.category?`<span class="jrnl-cat">${esc(task.category)}</span>`:''}
+      ${sBadge(task.status)}
+      ${task.priority?pBadge(task.priority):''}
+      ${dlBadge(task)}
+    </div>`;
   }
 
-  const pgBtns = (() => {
-    let b = `<button class="pager-btn" onclick="chPg(${page-1})" ${page===1?'disabled':''}>${_('prev')}</button>`;
-    const lo=Math.max(1,page-2), hi=Math.min(totalPg,page+2);
-    for(let i=lo;i<=hi;i++) b+=`<button class="pager-btn${i===page?' active':''}" onclick="chPg(${i})">${i}</button>`;
-    b+=`<button class="pager-btn" onclick="chPg(${page+1})" ${page===totalPg?'disabled':''}>${_('next')}</button>`;
-    return b;
-  })();
-
-  document.getElementById('tbl-wrap').innerHTML = `
-    <table class="task-table">
-      <thead><tr>
-        ${thSort('task_number','#')}
-        ${thSort('title',_('title_col'))}
-        ${thSort('status','Status')}
-        <th>${_('f_category')}</th>
-        ${thSort('priority',_('f_priority'))}
-        ${thSort('deadline',_('f_deadline'))}
-        ${thSort('task_date',_('date_col'))}
-      </tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
-    <div class="pager">
-      <span>${start+1}–${Math.min(start+PER_PAGE,total)} ${_('of')} ${total}</span>
-      <div class="pager-btns">${pgBtns}</div>
-    </div>`;
+  let html = `<div style="font-size:12px;color:var(--muted);margin-bottom:12px">${total} ${_('s_tasks')}</div>`;
+  sortedDates.forEach(date => {
+    const grpTasks = groups[date];
+    const isToday = date===today;
+    const doneCount = grpTasks.filter(t=>t.status==='Done').length;
+    const dateLabel = date ? new Date(date+'T12:00:00').toLocaleDateString(lang==='en'?'en-US':'th-TH',{weekday:'short',month:'short',day:'numeric',year:'numeric'}) : '—';
+    const rows = grpTasks.map(renderRow).join('');
+    if (isToday) {
+      html += `<div class="jrnl-today-box">
+        <div class="jrnl-dhead">
+          <span class="jrnl-dlbl today">📅 Today — ${dateLabel}</span>
+          <span class="jrnl-dcnt">${grpTasks.length} ${_('s_tasks')} · ${doneCount} done</span>
+        </div>${rows}</div>`;
+    } else {
+      html += `<div class="jrnl-grp">
+        <div class="jrnl-dhead">
+          <span class="jrnl-dlbl">${dateLabel}</span>
+          <div class="jrnl-dline"></div>
+          <span class="jrnl-dcnt">${grpTasks.length} ${_('s_tasks')} · ${doneCount} done</span>
+        </div>${rows}</div>`;
+    }
+  });
+  document.getElementById('tbl-wrap').innerHTML = html;
 }
 
 function chPg(p) {
@@ -1079,14 +1267,20 @@ async function handleImgFiles(files) {
 }
 
 document.addEventListener('paste', async e => {
-  if (!document.getElementById('m-overlay').classList.contains('open')) return;
+  const taskOpen = document.getElementById('m-overlay').classList.contains('open');
+  const vaultOpen = document.getElementById('vm-overlay').classList.contains('open');
+  if (!taskOpen && !vaultOpen) return;
   for (const item of e.clipboardData.items) {
     if (item.type.startsWith('image/')) {
-      const data = await imgToBase64(item.getAsFile());
-      pendingImages.push({ data, id: null });
+      if (taskOpen) {
+        const data = await imgToBase64(item.getAsFile());
+        pendingImages.push({ data, id: null });
+        renderImgGrid();
+      } else {
+        await handleVaultImg(item.getAsFile());
+      }
     }
   }
-  renderImgGrid();
 });
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -1207,6 +1401,390 @@ function renderPendingLinks() {
   el.innerHTML = pendingLinks.map(l =>
     `<span class="linked-chip">#${l.task_number} ${esc(l.title)}<button onclick="removeLink('${l.id}')">✕</button></span>`
   ).join('');
+}
+
+// ── VAULT ─────────────────────────────────────────────
+const CAT_LABEL = { weekly_kpi:'Weekly KPI', budget:'Budget', campaign_export:'Campaign Export', note:'Note' };
+const CAT_CSS = { weekly_kpi:'vc-kpi', budget:'vc-budget', campaign_export:'vc-campaign', note:'vc-note' };
+const CAT_ICON = { weekly_kpi:'📊', budget:'💰', campaign_export:'📂', note:'📝' };
+const SRC_LABEL = { slack:'Slack', line:'Line', email:'Email', google_ads:'Google Ads', facebook_ads:'Facebook Ads', screenshot:'Screenshot', manual:'Manual' };
+
+async function loadVault() {
+  document.getElementById('vault-list').innerHTML = `<div class="loading-row">${_('loading')}</div>`;
+  const { data } = await sb.from('vault').select('*').order('record_date', { ascending: false });
+  vaultRecords = data || [];
+  filterVault();
+}
+
+function filterVault() {
+  const q = (document.getElementById('v-q')?.value || '').toLowerCase();
+  const cat = document.getElementById('v-cat')?.value || '';
+  const st = document.getElementById('v-status')?.value || '';
+  vaultFiltered = vaultRecords.filter(r => {
+    if (cat && r.category !== cat) return false;
+    if (st && r.status !== st) return false;
+    if (q) {
+      const hay = `${r.title} ${r.body||''} ${r.source_person||''} ${r.source_channel||''} ${r.people||''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  renderVault();
+}
+
+function renderVault() {
+  const el = document.getElementById('vault-list');
+  if (!vaultFiltered.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">🗄️</div><p>No records found</p></div>`;
+    return;
+  }
+  el.innerHTML = vaultFiltered.map(r => {
+    const catBadge = `<span class="vault-cat-badge ${CAT_CSS[r.category]}">${CAT_ICON[r.category]} ${CAT_LABEL[r.category]}</span>`;
+    const metaItems = [
+      r.source_person ? `👤 ${esc(r.source_person)}` : '',
+      r.source_channel ? `💬 ${esc(r.source_channel)}` : '',
+      r.platform ? `📱 ${esc(r.platform)}` : '',
+    ].filter(Boolean);
+    const metaHtml = metaItems.map(m => `<span class="vault-meta-tag">${m}</span>`).join('');
+    const statusHtml = r.category === 'note'
+      ? `<span class="vault-status ${r.status}">${r.status==='done'?'✅ Done':'● Pending'}</span>` : '';
+    const fileHtml = r.local_path
+      ? `<div style="margin-top:7px"><span class="vault-path">📂 ${esc(r.local_path.split(/[\\/]/).pop())}</span></div>` : '';
+    const imgHtml = r.image_url
+      ? `<div style="margin-top:7px"><img src="${esc(r.image_url)}" style="max-height:60px;border-radius:5px;border:1px solid var(--border)"></div>` : '';
+    const hasMeta = metaHtml || statusHtml;
+    return `<div class="vault-card" onclick="openVaultDetail('${r.id}')">
+      <div class="vault-card-head">${catBadge}<span class="vault-card-title">${esc(r.title)}</span><span class="vault-card-date">${fDate(r.record_date)}</span></div>
+      ${hasMeta ? `<div class="vault-card-meta">${metaHtml}${statusHtml}</div>` : ''}
+      ${r.body ? `<div class="vault-card-body">${esc(r.body)}</div>` : ''}
+      ${fileHtml}${imgHtml}
+    </div>`;
+  }).join('');
+}
+
+function openVaultModal(id) {
+  vaultEditId = id;
+  const r = id ? vaultRecords.find(x => x.id === id) : null;
+  document.getElementById('vm-title').textContent = id ? 'Edit Record' : 'Add Vault Record';
+  document.getElementById('vm-del').style.display = id ? '' : 'none';
+  document.getElementById('vm-date').value = r?.record_date || new Date().toISOString().split('T')[0];
+  document.getElementById('vm-cat').value = r?.category || 'weekly_kpi';
+  document.getElementById('vm-title-inp').value = r?.title || '';
+  document.getElementById('vm-src-type').value = r?.source_type || '';
+  document.getElementById('vm-channel').value = r?.source_channel || '';
+  document.getElementById('vm-person').value = r?.source_person || '';
+  document.getElementById('vm-platform').value = r?.platform || '';
+  document.getElementById('vm-body').value = r?.body || '';
+  document.getElementById('vm-people').value = r?.people || '';
+  document.getElementById('vm-status').value = r?.status || 'pending';
+  document.getElementById('vm-filepath').textContent = r?.local_path || 'No file selected';
+  document.getElementById('vm-img-preview').innerHTML = r?.image_url
+    ? `<img src="${esc(r.image_url)}" style="max-height:80px;border-radius:6px;border:1px solid var(--border)">` : '';
+  vaultPendingImg = null;
+  toggleVaultFields();
+  document.getElementById('vm-overlay').classList.add('open');
+}
+
+function closeVaultModal() {
+  document.getElementById('vm-overlay').classList.remove('open');
+  vaultEditId = null; vaultPendingImg = null;
+}
+
+function toggleVaultFields() {
+  const cat = document.getElementById('vm-cat').value;
+  document.getElementById('vm-note-fields').style.display = cat === 'note' ? '' : 'none';
+  document.getElementById('vm-file-wrap').style.display = cat === 'campaign_export' ? '' : 'none';
+  document.getElementById('vm-img-wrap').style.display = cat === 'campaign_export' ? 'none' : '';
+}
+
+async function handleVaultImg(file) {
+  if (!file) return;
+  const data = await imgToBase64(file);
+  vaultPendingImg = { data };
+  document.getElementById('vm-img-preview').innerHTML =
+    `<img src="${data}" style="max-height:80px;border-radius:6px;border:1px solid var(--border)">`;
+}
+
+async function pickVaultFile() {
+  if (!window.showOpenFilePicker) { document.getElementById('vm-fallback-file').click(); return; }
+  try {
+    const [fh] = await window.showOpenFilePicker({ types: [{ description: 'Data files', accept: {
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
+      'text/csv': ['.csv'], 'application/vnd.ms-excel': ['.xls'] } }] });
+    const file = await fh.getFile();
+    vaultPendingImg = { fileHandle: fh, file, isCampaign: true };
+    document.getElementById('vm-filepath').textContent = file.name;
+  } catch(e) { if (e.name !== 'AbortError') console.error(e); }
+}
+
+function handleVaultFileFallback(file) {
+  if (!file) return;
+  vaultPendingImg = { file, isCampaign: true };
+  document.getElementById('vm-filepath').textContent = file.name;
+}
+
+async function saveVaultRecord() {
+  const title = document.getElementById('vm-title-inp').value.trim();
+  if (!title) { toast('Please enter a title'); return; }
+  const cat = document.getElementById('vm-cat').value;
+  let image_url = null, local_path = null;
+
+  if (vaultPendingImg && !vaultPendingImg.isCampaign) {
+    const fname = `vault-${Date.now()}.jpg`;
+    const blob = await fetch(vaultPendingImg.data).then(r => r.blob());
+    const { data: up, error: upErr } = await sb.storage.from('vault-images').upload(fname, blob, { contentType:'image/jpeg', upsert:true });
+    if (!upErr && up) {
+      const { data: urlD } = sb.storage.from('vault-images').getPublicUrl(fname);
+      image_url = urlD?.publicUrl || null;
+    }
+  } else if (vaultEditId && !vaultPendingImg) {
+    image_url = vaultRecords.find(x => x.id === vaultEditId)?.image_url || null;
+  }
+
+  if (cat === 'campaign_export' && vaultPendingImg?.isCampaign) {
+    const filename = vaultPendingImg.file.name;
+    const dateVal = document.getElementById('vm-date').value;
+    const year = dateVal.substring(0,4), month = dateVal.substring(5,7);
+    const srcType = document.getElementById('vm-src-type').value;
+    const catFolder = srcType === 'facebook_ads' ? 'facebook-ads' : srcType === 'google_ads' ? 'google-ads' : 'exports';
+    local_path = `vault\\${year}\\${month}\\${catFolder}\\${filename}`;
+    try {
+      if (!vaultDirHandle) vaultDirHandle = await window.showDirectoryPicker({ id:'vault-root', mode:'readwrite' });
+      const yDir = await vaultDirHandle.getDirectoryHandle(year, {create:true});
+      const mDir = await yDir.getDirectoryHandle(month, {create:true});
+      const cDir = await mDir.getDirectoryHandle(catFolder, {create:true});
+      const nfh = await cDir.getFileHandle(filename, {create:true});
+      const wr = await nfh.createWritable();
+      await wr.write(await vaultPendingImg.file.arrayBuffer());
+      await wr.close();
+      toast('✅ File copied to vault');
+    } catch(e) {
+      if (e.name !== 'AbortError') toast(`⚠️ Copy failed — save file manually to: WorkBook\\${local_path}`);
+    }
+  } else if (vaultEditId && cat === 'campaign_export') {
+    local_path = vaultRecords.find(x => x.id === vaultEditId)?.local_path || null;
+  }
+
+  const rec = {
+    record_date: document.getElementById('vm-date').value,
+    title, category: cat,
+    body: document.getElementById('vm-body').value.trim() || null,
+    source_type: document.getElementById('vm-src-type').value || null,
+    source_channel: document.getElementById('vm-channel').value.trim() || null,
+    source_person: document.getElementById('vm-person').value.trim() || null,
+    platform: document.getElementById('vm-platform').value.trim() || null,
+    people: cat === 'note' ? (document.getElementById('vm-people').value.trim() || null) : null,
+    status: cat === 'note' ? document.getElementById('vm-status').value : 'pending',
+    image_url, local_path,
+  };
+
+  let error;
+  if (vaultEditId) ({ error } = await sb.from('vault').update(rec).eq('id', vaultEditId));
+  else ({ error } = await sb.from('vault').insert(rec));
+
+  if (!error) { closeVaultModal(); toast(_('saved')); await loadVault(); }
+  else toast('Error: ' + error.message);
+}
+
+async function delVaultRecord() {
+  if (!confirm('Delete this record? Cannot be undone.')) return;
+  const { error } = await sb.from('vault').delete().eq('id', vaultEditId);
+  if (!error) { closeVaultModal(); toast(_('deleted')); await loadVault(); }
+}
+
+function openVaultDetail(id) {
+  const r = vaultRecords.find(x => x.id === id);
+  if (!r) return;
+  document.getElementById('vd-title').textContent = r.title;
+  document.getElementById('vd-tags').innerHTML =
+    `<span class="vault-cat-badge ${CAT_CSS[r.category]}">${CAT_ICON[r.category]} ${CAT_LABEL[r.category]}</span>
+     <span style="font-size:12px;color:var(--muted)">${fDate(r.record_date)}</span>
+     ${r.category==='note'?`<span class="vault-status ${r.status}">${r.status==='done'?'✅ Done':'● Pending'}</span>`:''}`;
+
+  const srcParts = [
+    r.source_type ? `Type: <strong>${esc(SRC_LABEL[r.source_type]||r.source_type)}</strong>` : '',
+    r.source_channel ? `Channel: <strong>${esc(r.source_channel)}</strong>` : '',
+    r.source_person ? `From: <strong>${esc(r.source_person)}</strong>` : '',
+    r.platform ? `Platform: <strong>${esc(r.platform)}</strong>` : '',
+  ].filter(Boolean);
+
+  let body = '';
+  if (srcParts.length) body += `<div class="d-sec"><div class="d-sec-title">📌 Source</div>
+    <div style="font-size:12.5px;color:var(--muted);line-height:2">${srcParts.join(' &nbsp;·&nbsp; ')}</div></div>`;
+  if (r.people) body += `<div class="d-sec"><div class="d-sec-title">👤 Contact</div>
+    <div class="d-text">${esc(r.people)}</div></div>`;
+  if (r.body) body += `<div class="d-sec"><div class="d-sec-title">📄 Content</div>
+    <div class="d-text" style="white-space:pre-wrap">${esc(r.body)}</div></div>`;
+  if (r.image_url) body += `<div class="d-sec"><div class="d-sec-title">🖼️ Image</div>
+    <img src="${esc(r.image_url)}" style="max-width:100%;border-radius:8px;border:1px solid var(--border);cursor:zoom-in" onclick="openLB('${esc(r.image_url)}')"></div>`;
+  if (r.local_path) {
+    const fullPath = 'D:\\Claude Cowork\\WorkBook\\' + r.local_path;
+    body += `<div class="d-sec"><div class="d-sec-title">📂 File</div>
+      <div class="vault-path" style="margin-bottom:8px">${esc(r.local_path)}</div>
+      <button class="btn btn-ghost btn-sm" onclick="navigator.clipboard.writeText(${JSON.stringify(fullPath)});toast('Copied path ✓')">📋 Copy Full Path</button></div>`;
+  }
+  if (!body) body = `<div class="empty"><div class="empty-icon">📝</div><p>No content</p></div>`;
+
+  document.getElementById('vd-body').innerHTML = body;
+  document.getElementById('vd-edit').onclick = () => { closeVaultDetail(); openVaultModal(id); };
+  document.getElementById('vd-overlay').classList.add('open');
+  document.getElementById('vd-panel').classList.add('open');
+}
+
+function closeVaultDetail() {
+  document.getElementById('vd-overlay').classList.remove('open');
+  document.getElementById('vd-panel').classList.remove('open');
+}
+
+// ── ROAI SYNC ─────────────────────────────────────────
+let roaiFolderHandle = null;
+
+function roaiSourceId(dateStr, title) {
+  // md5() from blueimp-md5 CDN — matches Python hashlib.md5 output exactly
+  return 'roai-' + dateStr + '-' + md5(title.toLowerCase().trim()).slice(0, 8);
+}
+
+function isThai(text) {
+  const thai = (text.match(/[\u0E00-\u0E7F]/g) || []).length;
+  const alpha = (text.match(/[a-zA-Z\u0E00-\u0E7F]/g) || []).length;
+  return alpha > 0 && thai / alpha > 0.4;
+}
+
+function cleanRoaiTitle(raw) {
+  let s = raw.trim().replace(/^-\s*/, '');
+  s = s.replace(/^[✅⏳🔴🟡🟠📅]\s*/, '');
+  s = s.replace(/^\[\s*[x ]\]\s*/i, '');
+  const bold = s.match(/^\*\*(.+?)\*\*/);
+  if (bold) {
+    const rest = s.slice(bold[0].length).trim().replace(/^[—–-]/, '').trim();
+    return [bold[1].trim(), rest];
+  }
+  const parts = s.split(/\s*[—–]\s*/, 2);
+  return [parts[0].trim(), parts[1] ? parts[1].trim() : ''];
+}
+
+async function translateTh(text) {
+  try {
+    const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=th&tl=en&dt=t&q=' + encodeURIComponent(text);
+    const r = await fetch(url);
+    const data = await r.json();
+    return (data[0] || []).map(s => s[0] || '').join('').trim();
+  } catch { return ''; }
+}
+
+function parseRoaiLog(text, dateStr) {
+  const tasks = [];
+  let section = '', cur = null;
+  for (const rawLine of text.split('\n')) {
+    const line = rawLine.trimEnd();
+    if (line.startsWith('## ') || line.startsWith('### ')) {
+      if (cur) tasks.push(cur), cur = null;
+      section = line.replace(/^#+\s*/, '').toLowerCase();
+      continue;
+    }
+    const stripped = line.trim();
+    if (!stripped) continue;
+    const indent = line.length - line.trimStart().length;
+    const isSub = indent >= 2;
+    const isDone = stripped.startsWith('- ✅') || (stripped.startsWith('- **') && section.includes('completed'));
+    const isPend = /^- \[\s*[ x]\]/i.test(stripped);
+    const isProg = stripped.startsWith('- ⏳');
+    if ((isDone || isPend || isProg) && !isSub) {
+      if (cur) tasks.push(cur);
+      const [title, hint] = cleanRoaiTitle(stripped);
+      if (!title || title.length < 3) { cur = null; continue; }
+      const status = (isDone || section.includes('completed')) ? 'Done' : isProg ? 'In Progress' : 'Not Started';
+      const thai = isThai(title);
+      cur = {
+        title_en: thai ? '' : title,
+        title_th: thai ? title : '',
+        body_en: hint || null,
+        status, task_date: dateStr,
+        category: 'ROAI Work', priority: 'medium',
+        source_id: roaiSourceId(dateStr, title),
+      };
+    } else if (isSub && cur && stripped.startsWith('- ')) {
+      const detail = stripped.slice(2).trim();
+      if (detail) cur.body_en = ((cur.body_en || '') + '\n• ' + detail).replace(/^\n/, '');
+    }
+  }
+  if (cur) tasks.push(cur);
+  const seen = new Set();
+  return tasks.filter(t => seen.has(t.source_id) ? false : seen.add(t.source_id));
+}
+
+function syncLog(msg, cls = 'inf') {
+  const el = document.getElementById('sync-log');
+  el.style.display = 'block';
+  el.innerHTML += `<div class="${cls}">${msg}</div>`;
+  el.scrollTop = el.scrollHeight;
+}
+function setSyncStatus(msg) { document.getElementById('sync-status').textContent = msg; }
+
+async function pickRoaiFolder() {
+  if (!window.showDirectoryPicker) { alert('Browser ไม่รองรับ File System Access API\nใช้ Chrome / Edge แทน'); return; }
+  try {
+    roaiFolderHandle = await window.showDirectoryPicker({ mode: 'read' });
+    setSyncStatus('📁 ' + roaiFolderHandle.name);
+    toast('Set folder: ' + roaiFolderHandle.name);
+  } catch(e) { if (e.name !== 'AbortError') console.error(e); }
+}
+
+async function syncRoaiFile(dateStr) {
+  if (!roaiFolderHandle) { alert('กรุณากด "📁 Set Folder" ก่อน แล้วเลือก:\nD:\\Claude Cowork\\ROAI\\data\\daily-log'); return 0; }
+  let fileHandle;
+  try { fileHandle = await roaiFolderHandle.getFileHandle(dateStr + '.md'); }
+  catch { syncLog(`${dateStr}: ไม่พบไฟล์`, 'inf'); return 0; }
+  const file = await fileHandle.getFile();
+  const text = await file.text();
+  const tasks = parseRoaiLog(text, dateStr);
+  if (!tasks.length) { syncLog(`${dateStr}: ไม่พบ task`, 'inf'); return 0; }
+  let ok = 0;
+  for (const task of tasks) {
+    if (task.title_th && isThai(task.title_th) && !task.title_en) {
+      task.title_en = await translateTh(task.title_th);
+    }
+    const { error } = await db.from('tasks').upsert(task, { onConflict: 'source_id' });
+    const preview = (task.title_en || task.title_th || '').slice(0, 55);
+    if (error) syncLog(`✗ ${preview} → ${error.message}`, 'err');
+    else { syncLog(`✓ [${task.status}] ${preview}`, 'ok'); ok++; }
+  }
+  return ok;
+}
+
+async function syncRoaiToday() {
+  document.getElementById('sync-log').innerHTML = '';
+  const today = new Date().toISOString().slice(0, 10);
+  setSyncStatus('⏳ กำลัง sync...');
+  const ok = await syncRoaiFile(today);
+  setSyncStatus(ok ? `✅ ${ok} tasks synced` : '⚠️ ไม่พบข้อมูลวันนี้');
+  if (ok) { cachedTasks = null; loadDash(); }
+}
+
+async function syncRoaiDate() {
+  const d = document.getElementById('sync-date').value;
+  if (!d) { alert('กรุณาเลือกวันที่ก่อน'); return; }
+  document.getElementById('sync-log').innerHTML = '';
+  setSyncStatus('⏳ กำลัง sync...');
+  const ok = await syncRoaiFile(d);
+  setSyncStatus(ok ? `✅ ${ok} tasks synced` : '⚠️ ไม่พบข้อมูล');
+  if (ok) { cachedTasks = null; loadDash(); }
+}
+
+async function syncRoaiAll() {
+  if (!roaiFolderHandle) { alert('กรุณากด "📁 Set Folder" ก่อน'); return; }
+  if (!confirm('Sync ไฟล์ทั้งหมดใน folder นี้?\n(อาจใช้เวลาสักครู่)')) return;
+  document.getElementById('sync-log').innerHTML = '';
+  setSyncStatus('⏳ กำลัง sync ทั้งหมด...');
+  let total = 0;
+  for await (const [name] of roaiFolderHandle.entries()) {
+    if (!/^\d{4}-\d{2}-\d{2}\.md$/.test(name)) continue;
+    const dateStr = name.slice(0, 10);
+    syncLog(`── ${dateStr} ──`, 'inf');
+    total += await syncRoaiFile(dateStr);
+  }
+  setSyncStatus(`✅ Done — ${total} tasks synced`);
+  if (total) { cachedTasks = null; loadDash(); }
 }
 
 // ── INIT ──────────────────────────────────────────────
