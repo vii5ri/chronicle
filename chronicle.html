@@ -329,19 +329,8 @@ hr.div{border:none;border-top:1px solid var(--border);margin:16px 0}
 
     <!-- DASHBOARD -->
     <div class="page active" id="page-dashboard">
-      <div class="stats-grid">
-        <div class="stat total"><div class="stat-label" data-i18n="s_total">Total Tasks</div><div class="stat-value" id="s-total">0</div><div class="stat-sub" data-i18n="s_in_sys">in system</div></div>
-        <div class="stat done"><div class="stat-label">Done</div><div class="stat-value" id="s-done">0</div><div class="stat-sub" id="s-done-pct">0%</div></div>
-        <div class="stat doing"><div class="stat-label">In Progress</div><div class="stat-value" id="s-doing">0</div><div class="stat-sub" data-i18n="s_tasks">tasks</div></div>
-        <div class="stat overdue"><div class="stat-label" data-i18n="s_overdue">Overdue</div><div class="stat-value" id="s-overdue">0</div><div class="stat-sub" data-i18n="s_tasks">tasks</div></div>
-      </div>
-      <div class="dash-grid">
-        <div class="card"><div class="card-title" data-i18n="d_monthly">Monthly Stats</div><canvas id="chart-m" height="160"></canvas></div>
-        <div class="card"><div class="card-title" data-i18n="d_dist">Status Distribution</div><div class="dots-row" id="dots"></div></div>
-      </div>
-      <div class="card"><div class="card-title" data-i18n="d_recent">Recent Tasks</div><div id="recent"></div></div>
       <!-- SYNC ROAI -->
-      <div class="sync-card">
+      <div class="sync-card" style="margin-top:0;margin-bottom:14px">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
           <div class="card-title" style="margin-bottom:0">🔄 Sync จาก ROAI Daily Log</div>
           <span class="sync-status-txt" id="sync-status"></span>
@@ -355,6 +344,17 @@ hr.div{border:none;border-top:1px solid var(--border);margin:16px 0}
         </div>
         <div class="sync-log" id="sync-log" style="display:none"></div>
       </div>
+      <div class="stats-grid">
+        <div class="stat total"><div class="stat-label" data-i18n="s_total">Total Tasks</div><div class="stat-value" id="s-total">0</div><div class="stat-sub" data-i18n="s_in_sys">in system</div></div>
+        <div class="stat done"><div class="stat-label">Done</div><div class="stat-value" id="s-done">0</div><div class="stat-sub" id="s-done-pct">0%</div></div>
+        <div class="stat doing"><div class="stat-label">In Progress</div><div class="stat-value" id="s-doing">0</div><div class="stat-sub" data-i18n="s_tasks">tasks</div></div>
+        <div class="stat overdue"><div class="stat-label" data-i18n="s_overdue">Overdue</div><div class="stat-value" id="s-overdue">0</div><div class="stat-sub" data-i18n="s_tasks">tasks</div></div>
+      </div>
+      <div class="dash-grid">
+        <div class="card"><div class="card-title" data-i18n="d_monthly">Monthly Stats</div><canvas id="chart-m" height="160"></canvas></div>
+        <div class="card"><div class="card-title" data-i18n="d_dist">Status Distribution</div><div class="dots-row" id="dots"></div></div>
+      </div>
+      <div class="card"><div class="card-title" data-i18n="d_recent">Recent Tasks</div><div id="recent"></div></div>
     </div>
 
     <!-- TASKS -->
