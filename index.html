@@ -1741,9 +1741,7 @@ async function syncRoaiFile(dateStr) {
   if (!tasks.length) { syncLog(`${dateStr}: ไม่พบ task`, 'inf'); return 0; }
   let ok = 0;
   for (const task of tasks) {
-    if (task.title_th && isThai(task.title_th) && !task.title_en) {
-      task.title_en = await translateTh(task.title_th);
-    }
+    // Skip translation — title_th stored as-is; Python script handles EN translation for reports
     const { error } = await db.from('tasks').upsert(task, { onConflict: 'source_id' });
     const preview = (task.title_en || task.title_th || '').slice(0, 55);
     if (error) syncLog(`✗ ${preview} → ${error.message}`, 'err');
@@ -1755,36 +1753,43 @@ async function syncRoaiFile(dateStr) {
 async function syncRoaiToday() {
   document.getElementById('sync-log').innerHTML = '';
   const today = new Date().toISOString().slice(0, 10);
-  setSyncStatus('⏳ กำลัง sync...');
-  const ok = await syncRoaiFile(today);
-  setSyncStatus(ok ? `✅ ${ok} tasks synced` : '⚠️ ไม่พบข้อมูลวันนี้');
-  if (ok) { cachedTasks = null; loadDash(); }
+  setSyncStatus('⏳ sync...');
+  try {
+    const ok = await syncRoaiFile(today);
+    setSyncStatus(ok ? `✅ ${ok} tasks synced` : '⚠️ ไม่พบไฟล์วันนี้');
+    if (ok) { cachedTasks = null; loadDash(); }
+  } catch(e) { setSyncStatus('❌ Error'); syncLog('Error: ' + e.message, 'err'); }
 }
 
 async function syncRoaiDate() {
   const d = document.getElementById('sync-date').value;
   if (!d) { alert('กรุณาเลือกวันที่ก่อน'); return; }
   document.getElementById('sync-log').innerHTML = '';
-  setSyncStatus('⏳ กำลัง sync...');
-  const ok = await syncRoaiFile(d);
-  setSyncStatus(ok ? `✅ ${ok} tasks synced` : '⚠️ ไม่พบข้อมูล');
-  if (ok) { cachedTasks = null; loadDash(); }
+  setSyncStatus('⏳ sync...');
+  try {
+    const ok = await syncRoaiFile(d);
+    setSyncStatus(ok ? `✅ ${ok} tasks synced` : '⚠️ ไม่พบไฟล์');
+    if (ok) { cachedTasks = null; loadDash(); }
+  } catch(e) { setSyncStatus('❌ Error'); syncLog('Error: ' + e.message, 'err'); }
 }
 
 async function syncRoaiAll() {
   if (!roaiFolderHandle) { alert('กรุณากด "📁 Set Folder" ก่อน'); return; }
-  if (!confirm('Sync ไฟล์ทั้งหมดใน folder นี้?\n(อาจใช้เวลาสักครู่)')) return;
+  if (!confirm('Sync ไฟล์ทั้งหมดใน folder นี้?')) return;
   document.getElementById('sync-log').innerHTML = '';
-  setSyncStatus('⏳ กำลัง sync ทั้งหมด...');
-  let total = 0;
-  for await (const [name] of roaiFolderHandle.entries()) {
-    if (!/^\d{4}-\d{2}-\d{2}\.md$/.test(name)) continue;
-    const dateStr = name.slice(0, 10);
-    syncLog(`── ${dateStr} ──`, 'inf');
-    total += await syncRoaiFile(dateStr);
-  }
-  setSyncStatus(`✅ Done — ${total} tasks synced`);
-  if (total) { cachedTasks = null; loadDash(); }
+  let total = 0, files = 0;
+  try {
+    for await (const [name] of roaiFolderHandle.entries()) {
+      if (!/^\d{4}-\d{2}-\d{2}\.md$/.test(name)) continue;
+      files++;
+      const dateStr = name.slice(0, 10);
+      setSyncStatus(`⏳ ${dateStr} (${files} ไฟล์)`);
+      syncLog(`── ${dateStr} ──`, 'inf');
+      total += await syncRoaiFile(dateStr);
+    }
+    setSyncStatus(`✅ Done — ${total} tasks จาก ${files} ไฟล์`);
+    if (total) { cachedTasks = null; loadDash(); }
+  } catch(e) { setSyncStatus('❌ Error'); syncLog('Error: ' + e.message, 'err'); }
 }
 
 // ── INIT ──────────────────────────────────────────────
