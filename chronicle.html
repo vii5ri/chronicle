@@ -1742,7 +1742,7 @@ async function syncRoaiFile(dateStr) {
   let ok = 0;
   for (const task of tasks) {
     // Skip translation — title_th stored as-is; Python script handles EN translation for reports
-    const { error } = await db.from('tasks').upsert(task, { onConflict: 'source_id' });
+    const { error } = await sb.from('tasks').upsert(task, { onConflict: 'source_id' });
     const preview = (task.title_en || task.title_th || '').slice(0, 55);
     if (error) syncLog(`✗ ${preview} → ${error.message}`, 'err');
     else { syncLog(`✓ [${task.status}] ${preview}`, 'ok'); ok++; }
